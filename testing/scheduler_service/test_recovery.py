@@ -89,3 +89,46 @@ async def test_auto_recover_can_be_disabled(harness: Harness) -> None:
     await harness.settle()
     await harness.finish(success=False, error='device offline')
     assert 'recover' not in harness.gateway.calls
+
+
+_COMBAT_TIMEOUT = '战斗状态识别超时 (150.0s): [NIGHT_PROMPT, RESULT]'
+
+
+@async_test
+async def test_game_closed_mid_combat_recovers(harness: Harness) -> None:
+    """实测场景：战斗中关掉游戏，表现为识别超时；游戏不在前台时同样恢复。"""
+    await harness.activate()
+    harness.gateway.game_foreground = False
+    harness.service.add_task('困难驱逐', {'type': 'campaign', 'campaign_name': '困难驱逐'})
+    harness.queue.start_consuming()
+    await harness.settle()
+    await harness.finish(success=False, error=_COMBAT_TIMEOUT)
+    assert harness.gateway.calls.count('check-game') == 1
+    assert harness.gateway.calls.count('recover') == 1
+    assert any('游戏不在前台' in m for m in harness.logs('warn'))
+
+
+@async_test
+async def test_recognition_failure_with_game_in_foreground_does_not_recover(
+    harness: Harness,
+) -> None:
+    """游戏仍在前台时的识别失败是识别问题，重连无济于事。"""
+    await harness.activate()
+    harness.gateway.game_foreground = True
+    harness.service.add_task('演习', _exercise())
+    harness.queue.start_consuming()
+    await harness.settle()
+    await harness.finish(success=False, error=_COMBAT_TIMEOUT)
+    assert 'check-game' in harness.gateway.calls
+    assert 'recover' not in harness.gateway.calls
+
+
+@async_test
+async def test_unknown_game_state_does_not_recover(harness: Harness) -> None:
+    await harness.activate()
+    harness.gateway.game_foreground = None
+    harness.service.add_task('演习', _exercise())
+    harness.queue.start_consuming()
+    await harness.settle()
+    await harness.finish(success=False, error='导航失败: 主页面 -> 地图页面')
+    assert 'recover' not in harness.gateway.calls

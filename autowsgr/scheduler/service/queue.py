@@ -80,6 +80,15 @@ _RECOVERABLE_CODES = frozenset(
     }
 )
 
+# 可能由游戏闪退或被切到后台引起的失败：需要先确认游戏是否在前台再决定是否恢复。
+_GAME_STATE_CODES = frozenset(
+    {
+        ErrorCode.RECOGNITION_FAILED,
+        ErrorCode.NAVIGATION_FAILED,
+        ErrorCode.UNKNOWN,
+    }
+)
+
 
 class SchedulerStopError(RuntimeError):
     """手动停止失败 (后端拒绝或超时未确认)，调度器已恢复为运行状态。"""
@@ -562,7 +571,13 @@ class QueueScheduler:
             return
         code = classify_text(error)
         if code not in _RECOVERABLE_CODES:
-            return
+            # 游戏在战斗或导航途中被关掉、切到后台时，表现为识别超时或导航失败；
+            # 这类失败先确认游戏是否还在前台，不在才恢复。
+            if code not in _GAME_STATE_CODES or await self._game_in_foreground() is not False:
+                return
+            self._emit_log(
+                'warn', f'任务「{task.name}」失败时游戏不在前台（可能已闪退或被切到后台）'
+            )
         self._recovered_ids.add(task.id)
         self._recovering = True
         self._emit_log(
@@ -577,6 +592,13 @@ class QueueScheduler:
             self._emit_log('info', '自动恢复完成，按原计划重试')
         finally:
             self._recovering = False
+
+    async def _game_in_foreground(self) -> bool | None:
+        try:
+            return await self._gateway.game_in_foreground()
+        except Exception as error:
+            _log.debug('[Scheduler] 检查游戏前台状态失败: {}', error)
+            return None
 
     def _schedule_retry(self, task: SchedulerTask, reason: str) -> bool:
         """5 秒后重试；重试已耗尽或系统未激活时返回 ``False``。"""

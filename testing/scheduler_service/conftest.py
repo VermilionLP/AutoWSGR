@@ -202,6 +202,11 @@ class FakeGateway:
         return self.outcomes.get(backend_task_id)
 
     recover_error: Exception | None = None
+    game_foreground: bool | None = True
+
+    async def game_in_foreground(self) -> bool | None:
+        self.calls.append('check-game')
+        return self.game_foreground
 
     async def recover_device(self) -> None:
         self.calls.append('recover')

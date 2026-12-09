@@ -171,6 +171,25 @@ class TaskManagerGateway:
 
     # ── 掉线恢复 ────────────────────────────────────────────────────────────
 
+    async def game_in_foreground(self) -> bool | None:
+        ctx = self._context()
+        package = ctx.config.account.package_name
+
+        def check() -> bool | None:
+            try:
+                if not ctx.ctrl.is_app_running(package):
+                    return False
+                focus = ctx.ctrl.shell('dumpsys window | grep -E "mCurrentFocus|mFocusedApp"')
+            except Exception as error:
+                _log.debug('[Scheduler] 检查游戏前台状态失败: {}', error)
+                return None
+            if not focus.strip():
+                return None
+            return package in focus
+
+        async with _device_lease('scheduler:check-game'):
+            return await asyncio.to_thread(check)
+
     async def recover_device(self) -> None:
         from autowsgr.ops.startup import ensure_game_ready
 
