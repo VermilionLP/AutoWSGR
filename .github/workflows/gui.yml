@@ -1,15 +1,35 @@
-name: Pull Request Checks
+# GUI 检查 — 原 AutoWSGR-GUI 的 pull-request-checks，合并入主仓库后改为
+# 直接对本仓库的后端做契约测试，不再另行 checkout 外部 AutoWSGR。
+name: GUI
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'gui/**'
+      - 'autowsgr/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.github/workflows/gui.yml'
   pull_request:
+    paths:
+      - 'gui/**'
+      - 'autowsgr/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.github/workflows/gui.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
+  group: gui-checks-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: gui
 
 jobs:
   build-and-migrations:
@@ -26,6 +46,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+          cache-dependency-path: gui/package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -45,21 +66,15 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - name: Checkout GUI
+      - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Checkout AutoWSGR
-        uses: actions/checkout@v4
-        with:
-          repository: ShiinaKuroko/AutoWSGR
-          ref: ShiinaKuroko
-          path: AutoWSGR
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
+          cache-dependency-path: gui/package-lock.json
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -75,7 +90,8 @@ jobs:
         run: npm ci
 
       - name: Install AutoWSGR dependencies
-        run: uv sync --project AutoWSGR --no-dev
+        working-directory: .
+        run: uv sync --no-dev
 
       - name: Build GUI
         run: npm run build
@@ -85,11 +101,11 @@ jobs:
 
       - name: Check fleet type snapshot
         env:
-          AUTOWSGR_PYTHON: ${{ github.workspace }}/AutoWSGR/.venv/bin/python
+          AUTOWSGR_PYTHON: ${{ github.workspace }}/.venv/bin/python
         run: npm run check:fleet-types
 
       - name: Test GUI to AutoWSGR fleet contract
         env:
-          AUTOWSGR_REPO: ${{ github.workspace }}/AutoWSGR
-          AUTOWSGR_PYTHON: ${{ github.workspace }}/AutoWSGR/.venv/bin/python
+          AUTOWSGR_REPO: ${{ github.workspace }}
+          AUTOWSGR_PYTHON: ${{ github.workspace }}/.venv/bin/python
         run: node scripts/tests/test-api-contract.js

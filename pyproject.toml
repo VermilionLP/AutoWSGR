@@ -48,6 +48,10 @@ build-backend = "hatchling.build"
 [tool.hatch.version]
 path = "autowsgr/__init__.py"
 
+[tool.hatch.build.targets.sdist]
+# GUI 随桌面安装包发布，不进入 PyPI sdist
+exclude = ["/gui"]
+
 [tool.codespell]
 ignore-words = "docs/spelling_wordlist.txt"
 
@@ -59,6 +63,7 @@ target-version = "py312"
 line-length = 100
 output-format = "full"
 src = ["autowsgr", "testing", "examples", "tools"]
+extend-exclude = ["gui"]
 
 [tool.ruff.format]
 quote-style = "single"
