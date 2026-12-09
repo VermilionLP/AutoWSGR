@@ -45,6 +45,8 @@ node/
 /python/
 redist/
 adb/
+# EasyOCR 模型（scripts/prepare-backend.js 下载）
+/ocr-models/
 
 # 缓存
 .cache/

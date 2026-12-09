@@ -6,7 +6,6 @@ import * as path from 'path';
 import {
   initPythonEnv, clearPythonCache,
   isAllowedPythonVersion, findPython, checkEnvironment,
-  installDependencies, installPortablePython,
   backendShipNamesPath,
 } from './pythonEnv';
 import { detectEmulator } from './emulatorDetect';
@@ -15,7 +14,6 @@ import {
   getBackendProcess,
   startBackend,
   stopBackend,
-  runSetupScript,
 } from './services/BackendService';
 import { AppPaths } from './services/AppPaths';
 import { AtomicFileStore } from './services/AtomicFileStore';
@@ -252,10 +250,7 @@ const guiConfigurationService = new GuiConfigurationService(
 const pythonEnvironmentService = new PythonEnvironmentService(
   PythonEnvironmentService.createDependencies({
     isAllowedVersion: isAllowedPythonVersion,
-    findPython,
     checkEnvironment,
-    installDependencies,
-    installPortablePython,
   }),
 );
 const BACKEND_PORT = guiConfigurationService.backendPort();
@@ -344,7 +339,7 @@ function appRoot(): string {
   return appPaths.appRoot();
 }
 
-/** 返回包含 resource 和 setup.bat 的 extraResources 目录。 */
+/** 返回包含 resource 和 ocr-models 的 extraResources 目录。 */
 function resourceRoot(): string {
   return appPaths.resourceRoot();
 }
@@ -430,7 +425,6 @@ registerShipLibraryIpc(ipcMain, {
 registerBackendIpc(ipcMain, {
   getBackendProcess,
   startBackend,
-  runSetupScript,
 });
 
 const legacyPlanMigration = new LegacyPlanMigration<UserTeamPlan>(

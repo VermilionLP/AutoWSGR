@@ -5,17 +5,13 @@
  * 1. 在系统临时目录创建隔离应用根目录。
  * 2. 创建最小 external AutoWSGR 仓库结构。
  * 3. 注入可切换的 Python 环境上下文。
- * 4. 验证 managed 模式使用 GUI site-packages。
- * 5. 验证 managed pip 参数包含 --target。
- * 6. 切换到 external 仓库和外部解释器。
- * 7. 验证 external pip 参数不包含 --target。
- * 8. 验证 external 安装目标是所选解释器自身环境。
- * 9. 验证 external 运行环境移除 GUI site-packages。
- * 10. 验证用户的其他 PYTHONPATH 条目仍然保留。
- * 11. 验证 CUDA 环境叠加后不会重新混入 GUI 包目录。
- * 12. 验证 external 仓库包目录会归一化到仓库根目录。
- * 13. 验证 external + 内置 Python 继续使用 GUI 包目录。
- * 14. 验证无效 external 仓库会明确失败。
+ * 4. 验证 managed 模式使用 GUI 内置 site-packages。
+ * 5. 验证依赖探测清单与打包脚本的 GUI 额外依赖一致。
+ * 6. 验证内置后端清单读取。
+ * 7. 切换到 external 仓库和外部解释器，验证运行环境移除 GUI site-packages。
+ * 8. 验证 CUDA 环境叠加后不会重新混入 GUI 包目录。
+ * 9. 验证启动探测不再包含旧的跨仓库契约探针，引导脚本随 GUI 进程退出。
+ * 10. 验证内置 OCR 模型复制只补缺失文件。
  * 15. 测试结束后恢复环境变量并删除全部临时文件。
  */
 const assert = require('node:assert/strict');
@@ -34,27 +30,18 @@ const {
   resolveConfiguredCudaRoot,
 } = require('../../dist/electron/pythonEnv/cuda.js');
 const {
-  buildDependencyInstallPlan,
-} = require('../../dist/electron/pythonEnv/installer.js');
+  BUNDLED_BACKEND_MANIFEST,
+  readBundledBackendManifest,
+} = require('../../dist/electron/pythonEnv/envCheck.js');
 const {
-  BACKEND_DISTRIBUTION,
-  FORCE_MANAGED_AUTOWSGR_UPDATE_ON_INSTALL,
-  MANAGED_AUTOWSGR_COMMIT,
-  MANAGED_AUTOWSGR_REQUIREMENT,
-} = require('../../dist/electron/pythonEnv/backendRequirement.js');
+  EASYOCR_MODEL_FILES,
+  seedBundledOcrModels,
+} = require('../../dist/electron/services/OcrModelSeeder.js');
 const {
-  buildBackendRuntimeInstallArgs,
-  buildManagedAutowsgrUpdateArgs,
-  buildRequirementProbeScript,
-} = require('../../dist/electron/pythonEnv/updater.js');
-const {
-  BACKEND_RUNTIME_REQUIREMENTS,
   PYTHON_DEPENDENCY_SPECS,
 } = require('../../dist/electron/pythonEnv/dependencies.js');
 const {
-  buildBackendRuntimeContractProbeLines,
-} = require('../../dist/electron/pythonEnv/backendContractProbe.js');
-const {
+  GUI_PARENT_PID_ENV,
   applyBackendRuntimeSettings,
   buildBackendBootstrap,
   buildBackendCapabilityProbe,
@@ -117,107 +104,6 @@ try {
   assert.equal(managed.backendRoot, null);
   assert.equal(managed.useLocalSite, true);
   assert.equal(managed.installTarget, localSite);
-  const managedPlan = buildDependencyInstallPlan(managed, 'autowsgr');
-  assert.equal(managedPlan.backendArgs.includes('--target'), true);
-  assert.equal(managedPlan.backendArgs.includes(localSite), true);
-  assert.equal(managedPlan.toolArgs.includes('--target'), true);
-  assert.equal(managedPlan.toolArgs.includes(localSite), true);
-  assert.equal(
-    managedPlan.toolArgs.includes('requests>=2.32.5'),
-    true,
-  );
-  assert.equal(
-    managedPlan.toolArgs.includes('beautifulsoup4>=4.12.0'),
-    true,
-  );
-  assert.equal(
-    managedPlan.toolArgs.includes('maafw>=5.12.3,<6.0'),
-    true,
-  );
-  assert.equal(
-    managedPlan.toolArgs.includes('cffi>=1.17,<3'),
-    true,
-  );
-  assert.equal(
-    managedPlan.toolArgs.includes('rendercanvas>=2.4,<3'),
-    true,
-  );
-  assert.equal(managedPlan.toolArgs.includes('wgpu==0.32.0'), true);
-  assert.equal(
-    MANAGED_AUTOWSGR_COMMIT,
-    'b9cfa72e4be10418b5f21e9f68388505a6515925',
-  );
-  assert.equal(BACKEND_DISTRIBUTION.id, 'stable');
-  assert.equal(BACKEND_DISTRIBUTION.ref, 'main');
-  assert.equal(FORCE_MANAGED_AUTOWSGR_UPDATE_ON_INSTALL, true);
-  assert.equal(
-    MANAGED_AUTOWSGR_REQUIREMENT.endsWith(
-      `${MANAGED_AUTOWSGR_COMMIT}.zip`,
-    ),
-    true,
-  );
-  const managedUpdateArgs = buildManagedAutowsgrUpdateArgs(localSite);
-  assert.equal(managedUpdateArgs.at(-1), MANAGED_AUTOWSGR_REQUIREMENT);
-  assert.equal(managedUpdateArgs.includes('autowsgr'), false);
-  assert.equal(managedUpdateArgs.includes(localSite), true);
-  assert.equal(managedUpdateArgs.includes('--no-deps'), true);
-  const runtimeInstallArgs = buildBackendRuntimeInstallArgs(localSite);
-  assert.equal(
-    runtimeInstallArgs.includes('maafw>=5.12.3,<6.0'),
-    true,
-  );
-  assert.equal(
-    runtimeInstallArgs.includes('cffi>=1.17,<3'),
-    true,
-  );
-  assert.equal(
-    runtimeInstallArgs.includes('rendercanvas>=2.4,<3'),
-    true,
-  );
-  assert.equal(runtimeInstallArgs.includes('wgpu==0.32.0'), true);
-  assert.equal(runtimeInstallArgs.includes(localSite), true);
-  assert.equal(runtimeInstallArgs.includes('--no-deps'), true);
-  assert.equal(runtimeInstallArgs.includes('--upgrade'), true);
-  const requirementProbe = buildRequirementProbeScript(
-    localSite,
-    [
-      'maafw>=5.12.3,<6.0',
-      'cffi>=1.17,<3',
-      'rendercanvas>=2.4,<3',
-      'wgpu==0.32.0',
-    ],
-    true,
-  );
-  assert.match(requirementProbe, /cffi>=1\.17,<3/);
-  assert.match(requirementProbe, /rendercanvas>=2\.4,<3/);
-  assert.match(requirementProbe, /wgpu==0\.32\.0/);
-  assert.match(requirementProbe, /metadata\.distribution/);
-  assert.match(requirementProbe, /specifier\.contains/);
-  assert.match(requirementProbe, /roots\.extend/);
-  const forcedUpdateArgs = buildManagedAutowsgrUpdateArgs(
-    localSite,
-    true,
-  );
-  assert.equal(forcedUpdateArgs.includes('--force-reinstall'), true);
-  const contractProbeLines = buildBackendRuntimeContractProbeLines();
-  assert.equal(
-    contractProbeLines.some(
-      line => line.includes('unittest.mock'),
-    ),
-    true,
-  );
-  assert.equal(
-    contractProbeLines.some(
-      line => line.includes("_save_values != [True, False]"),
-    ),
-    true,
-  );
-  assert.equal(
-    contractProbeLines.some(
-      line => line.includes("_ocr_values != [True, False]"),
-    ),
-    true,
-  );
   const wgpuDependency = PYTHON_DEPENDENCY_SPECS.find(
     dependency => dependency.key === 'wgpu',
   );
@@ -226,10 +112,49 @@ try {
     importName: 'wgpu.backends.wgpu_native',
     packageName: 'wgpu==0.32.0',
   });
-  assert.deepEqual(
-    BACKEND_RUNTIME_REQUIREMENTS.slice(-3),
-    ['cffi>=1.17,<3', 'rendercanvas>=2.4,<3', 'wgpu==0.32.0'],
+  // 打包脚本预装的 GUI 额外依赖必须都在启动探测清单里。
+  const prepareBackendSource = fs.readFileSync(
+    path.join(__dirname, '..', 'prepare-backend.js'),
+    'utf8',
   );
+  const extraBlock = prepareBackendSource.match(
+    /GUI_EXTRA_REQUIREMENTS = \[([\s\S]*?)\]/,
+  );
+  assert.ok(extraBlock, 'prepare-backend.js 缺少 GUI_EXTRA_REQUIREMENTS');
+  const extraRequirements = [...extraBlock[1].matchAll(/'([^']+)'/g)]
+    .map(match => match[1]);
+  const distributionName = requirement => requirement
+    .split(/[<>=!~\s]/)[0]
+    .toLowerCase();
+  const probedPackages = new Set(
+    PYTHON_DEPENDENCY_SPECS.map(
+      dependency => distributionName(dependency.packageName),
+    ),
+  );
+  assert.equal(extraRequirements.length, 5);
+  for (const requirement of extraRequirements) {
+    assert.equal(
+      probedPackages.has(distributionName(requirement)),
+      true,
+      `GUI 额外依赖未纳入启动探测: ${requirement}`,
+    );
+  }
+
+  assert.equal(readBundledBackendManifest(localSite), null);
+  fs.mkdirSync(localSite, { recursive: true });
+  fs.writeFileSync(
+    path.join(localSite, BUNDLED_BACKEND_MANIFEST),
+    JSON.stringify({
+      schema_version: 1,
+      autowsgr_version: '2.3.1',
+      commit: 'f'.repeat(40),
+    }),
+    'utf8',
+  );
+  assert.deepEqual(readBundledBackendManifest(localSite), {
+    autowsgr_version: '2.3.1',
+    commit: 'f'.repeat(40),
+  });
 
   state.mode = 'external';
   state.configuredPythonPath = externalPython;
@@ -245,12 +170,6 @@ try {
   const system = resolvePythonEnvironment(externalPython);
   assert.equal(system.startupMode, 'external');
   assert.equal(system.pythonSource, 'system');
-
-  const externalPlan = buildDependencyInstallPlan(external, repoRoot);
-  assert.equal(externalPlan.buildArgs.includes('--target'), false);
-  assert.equal(externalPlan.toolArgs.includes('--target'), false);
-  assert.equal(externalPlan.backendArgs.includes('--target'), false);
-  assert.equal(externalPlan.backendArgs.at(-1), repoRoot);
 
   const baseEnv = {
     PATH: 'base-path',
@@ -342,12 +261,12 @@ try {
   );
 
   const capabilityProbe = buildBackendCapabilityProbe(external);
-  assert.match(capabilityProbe, /AUTOWSGR_SAVE_IMAGES/);
-  assert.match(capabilityProbe, /AUTOWSGR_OCR_GPU_MODE/);
   assert.match(capabilityProbe, /autowsgr\.server\.main/);
   assert.match(capabilityProbe, /GUI 后端来源错误/);
   assert.match(capabilityProbe, /gui-runtime-env-v1/);
-  assert.match(capabilityProbe, /unittest\.mock/);
+  // 后端与 GUI 同版本发布，启动前不再用 mock 探测旧的跨仓库契约。
+  assert.doesNotMatch(capabilityProbe, /unittest\.mock/);
+  assert.doesNotMatch(capabilityProbe, /_verify_gui_runtime_contract/);
   assert.match(capabilityProbe, /iscoroutinefunction/);
 
   const bootstrap = buildBackendBootstrap(external, 16710);
@@ -358,6 +277,41 @@ try {
   assert.doesNotMatch(bootstrap, /__func__/);
   assert.doesNotMatch(bootstrap, /_image_dir/);
   assert.doesNotMatch(bootstrap, /_patched_/);
+  assert.equal(GUI_PARENT_PID_ENV, 'AUTOWSGR_GUI_PARENT_PID');
+  assert.match(bootstrap, /AUTOWSGR_GUI_PARENT_PID/);
+  assert.match(bootstrap, /WaitForSingleObject/);
+  assert.match(bootstrap, /os\._exit\(0\)/);
+  assert.ok(
+    bootstrap.indexOf('gui-parent-watch') < bootstrap.indexOf('uvicorn.run'),
+    '父进程监视必须在 uvicorn 阻塞前启动',
+  );
+
+  const bundledModels = path.join(temporaryDirectory, 'bundled-ocr-models');
+  const easyOcrHome = path.join(temporaryDirectory, 'home', '.EasyOCR', 'model');
+  fs.mkdirSync(bundledModels, { recursive: true });
+  for (const name of EASYOCR_MODEL_FILES) {
+    fs.writeFileSync(path.join(bundledModels, name), `bundled ${name}`, 'utf8');
+  }
+  const firstSeed = seedBundledOcrModels(bundledModels, easyOcrHome);
+  assert.deepEqual(firstSeed.copied, [...EASYOCR_MODEL_FILES]);
+  for (const name of EASYOCR_MODEL_FILES) {
+    assert.equal(
+      fs.readFileSync(path.join(easyOcrHome, name), 'utf8'),
+      `bundled ${name}`,
+    );
+  }
+  const secondSeed = seedBundledOcrModels(bundledModels, easyOcrHome);
+  assert.deepEqual(secondSeed.copied, []);
+  assert.deepEqual(secondSeed.skipped, [...EASYOCR_MODEL_FILES]);
+  // 大小不一致（下载中断的残缺文件）时用内置模型修复。
+  fs.writeFileSync(path.join(easyOcrHome, EASYOCR_MODEL_FILES[0]), 'x', 'utf8');
+  const repairSeed = seedBundledOcrModels(bundledModels, easyOcrHome);
+  assert.deepEqual(repairSeed.copied, [EASYOCR_MODEL_FILES[0]]);
+  const missingSeed = seedBundledOcrModels(
+    path.join(temporaryDirectory, 'no-models'),
+    easyOcrHome,
+  );
+  assert.deepEqual(missingSeed.missingInBundle, [...EASYOCR_MODEL_FILES]);
 
   state.repoPath = path.join(temporaryDirectory, 'missing-repo');
   assert.throws(

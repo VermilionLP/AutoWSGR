@@ -99,13 +99,9 @@ export type StartupGateway = Pick<
   | 'getConfigDir'
   | 'getPlansDir'
   | 'getUpdateMode'
-  | 'installDeps'
-  | 'installPortablePython'
   | 'onBackendLog'
-  | 'onSetupLog'
   | 'onUpdateStatus'
   | 'readFile'
-  | 'runSetup'
   | 'saveFile'
   | 'startBackend'
 >;

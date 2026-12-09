@@ -1,5 +1,9 @@
 /**
- * 检查 VC++、Python、依赖包和环境就绪标记。
+ * 检查 VC++、Python 和依赖包是否就绪。
+ *
+ * 托管模式下 Python、AutoWSGR 后端及全部依赖随安装包内置（scripts/prepare-backend.js），
+ * 这里只做只读检查，不联网、不安装；缺失即视为安装损坏，由渲染层提示用户重新安装。
+ * 调试（external）模式使用开发者自己的 Python 和仓库后端，同样只检查不安装。
  */
 import * as path from 'path';
 import * as fs from 'fs';
@@ -11,29 +15,23 @@ import {
   type EnvCheckResult,
   ensurePthFile,
   localSitePackages,
-  pipEnv,
-  ensurePip,
   ensureSslCertForPython,
 } from './utils';
-import { autoUpdateAutowsgr, type AutoUpdateDeps } from './updater';
 import {
   buildPythonProcessEnv,
   type PythonEnvironment,
   resolvePythonEnvironment,
 } from './environment';
-import {
-  buildBackendRuntimeContractProbeLines,
-} from './backendContractProbe';
 import { PYTHON_DEPENDENCY_SPECS } from './dependencies';
-import {
-  FORCE_MANAGED_AUTOWSGR_UPDATE_ON_INSTALL,
-} from './backendRequirement';
 
 const execAsync = promisify(exec);
 
+/** prepare-backend.js 写入的内置后端清单文件名。 */
+export const BUNDLED_BACKEND_MANIFEST = '.autowsgr-bundle.json';
+
 // VC++ Redistributable
 
-/** 检查并安装 VC++ Redistributable。 */
+/** 检查并安装 VC++ Redistributable（安装包自带离线安装程序）。 */
 async function ensureVCRedist(): Promise<void> {
   const ctx = getCtx();
   // system32 中存在 vcruntime140.dll 即视为已安装。
@@ -63,115 +61,30 @@ async function ensureVCRedist(): Promise<void> {
   }
 }
 
-// 环境就绪标记 (.env_ready)
-
-/** 返回环境就绪标记路径。 */
-export const ENV_READY_MARKER = () => path.join(getCtx().appRoot(), '.env_ready');
-
-interface EnvironmentMarker {
-  pythonCmd: string;
-  pythonVersion: string;
-  autowsgrVersion: string;
-  environmentIdentity: string;
-  environment: PythonEnvironment;
-}
-
-/** 读取环境标记；当前模式、解释器或仓库变化时返回 null。 */
-function readEnvMarker(): EnvironmentMarker | null {
-  const ctx = getCtx();
+/** 读取内置后端清单，用于日志展示；缺失或损坏时返回 null。 */
+export function readBundledBackendManifest(
+  sitePackages: string = localSitePackages(),
+): { autowsgr_version: string; commit: string | null } | null {
   try {
-    const data = JSON.parse(fs.readFileSync(ENV_READY_MARKER(), 'utf-8'));
-    if (
-      data
-      && data.pythonCmd
-      && data.autowsgrVersion
-      && data.environmentIdentity
-    ) {
-      // 标记中的 Python 路径必须仍然存在。
-      if (!fs.existsSync(data.pythonCmd)) return null;
-      // Python 路径变化后旧标记失效。
-      const configured = ctx.getConfiguredPythonPath();
-      if (configured && configured !== data.pythonCmd) return null;
-      const environment = resolvePythonEnvironment(data.pythonCmd);
-      if (environment.identity !== data.environmentIdentity) return null;
-      return { ...data, environment };
+    const data = JSON.parse(
+      fs.readFileSync(path.join(sitePackages, BUNDLED_BACKEND_MANIFEST), 'utf-8'),
+    );
+    if (data && typeof data.autowsgr_version === 'string') {
+      return {
+        autowsgr_version: data.autowsgr_version,
+        commit: typeof data.commit === 'string' ? data.commit : null,
+      };
     }
-  } catch { /* 标记缺失或损坏时重新检查。 */ }
+  } catch { /* 清单缺失时只影响日志。 */ }
   return null;
 }
 
-/** 写入环境就绪标记。 */
-function writeEnvMarker(
-  environment: PythonEnvironment,
-  pythonVersion: string,
-  autowsgrVersion: string,
-): void {
-  try {
-    fs.writeFileSync(
-      ENV_READY_MARKER(),
-      JSON.stringify({
-        pythonCmd: environment.pythonCmd,
-        pythonVersion,
-        autowsgrVersion,
-        environmentIdentity: environment.identity,
-      }),
-      'utf-8',
-    );
-  } catch { /* 标记写入失败不阻断启动。 */ }
-}
+type CoreDepProbeResult = Record<
+  (typeof PYTHON_DEPENDENCY_SPECS)[number]['key'],
+  boolean
+> & { autowsgr: string | null };
 
-// autowsgr 更新桥接
-
-/** 构造 autoUpdateAutowsgr 的依赖对象。 */
-function buildAutoUpdateDeps(): AutoUpdateDeps {
-  const ctx = getCtx();
-  return {
-    sendProgress: ctx.sendProgress,
-    getTempDir: ctx.getTempDir,
-    appRoot: ctx.appRoot,
-    localSitePackages,
-    pipEnv,
-    ensurePip,
-  };
-}
-
-function shouldAutoUpdate(environment: PythonEnvironment): boolean {
-  const ctx = getCtx();
-  return environment.startupMode === 'managed'
-    && ctx.getUpdateMode() !== 'manual';
-}
-
-/** 发行包在安装器清除环境标记后必须重新安装一次指定后端。 */
-function shouldForceManagedBackendInstall(
-  environment: PythonEnvironment,
-): boolean {
-  return (
-    environment.startupMode === 'managed'
-    && FORCE_MANAGED_AUTOWSGR_UPDATE_ON_INSTALL
-  );
-}
-
-function autoUpdateSkipMessage(environment: PythonEnvironment): string {
-  return environment.startupMode === 'external'
-    ? '本地后端调试模式：跳过 autowsgr 自动更新检查'
-    : '手动更新模式：跳过 autowsgr 自动更新检查';
-}
-
-type CoreDepProbeResult = {
-  uvicorn: boolean;
-  fastapi: boolean;
-  scipy: boolean;
-  requests: boolean;
-  beautifulSoup: boolean;
-  maafw: boolean;
-  cffi: boolean;
-  rendercanvas: boolean;
-  wgpu: boolean;
-  autowsgr: string | null;
-  backendRuntimeContract: boolean;
-};
-
-/** 检查核心依赖及 scipy._lib 是否可导入。 */
+/** 检查核心依赖是否可导入，且 autowsgr 来自当前环境声明的唯一来源。 */
 async function probeCoreDependencies(
   environment: PythonEnvironment,
 ): Promise<CoreDepProbeResult | null> {
@@ -215,12 +128,6 @@ async function probeCoreDependencies(
     'except Exception:',
     '    r["autowsgr"] = None',
     '    r["autowsgr_path"] = None',
-    ...buildBackendRuntimeContractProbeLines(),
-    'try:',
-    '    _verify_gui_runtime_contract()',
-    '    r["backend_runtime_contract"] = True',
-    'except Exception:',
-    '    r["backend_runtime_contract"] = False',
     'print(json.dumps(r))',
   ];
   fs.writeFileSync(checkScript, scriptLines.join('\n'), 'utf-8');
@@ -230,7 +137,7 @@ async function probeCoreDependencies(
       `"${pythonCmd}" "${checkScript}"`,
       {
         windowsHide: true,
-        timeout: 30000,
+        timeout: 60000,
         env: buildPythonProcessEnv(environment),
       },
     );
@@ -250,24 +157,15 @@ async function probeCoreDependencies(
         `WARNING 忽略来源不正确的 autowsgr: ${autowsgrPath}`,
       );
     }
-    return {
-      uvicorn: Boolean(depResult.uvicorn),
-      fastapi: Boolean(depResult.fastapi),
-      scipy: Boolean(depResult.scipy),
-      requests: Boolean(depResult.requests),
-      beautifulSoup: Boolean(depResult.beautifulSoup),
-      maafw: Boolean(depResult.maafw),
-      cffi: Boolean(depResult.cffi),
-      rendercanvas: Boolean(depResult.rendercanvas),
-      wgpu: Boolean(depResult.wgpu),
+    const result = {
       autowsgr: depResult.autowsgr == null || !usesExpectedAutowsgr
         ? null
         : String(depResult.autowsgr),
-      backendRuntimeContract: (
-        usesExpectedAutowsgr
-        && depResult.backend_runtime_contract === true
-      ),
-    };
+    } as CoreDepProbeResult;
+    for (const dependency of PYTHON_DEPENDENCY_SPECS) {
+      result[dependency.key] = Boolean(depResult[dependency.key]);
+    }
+    return result;
   } catch {
     return null;
   } finally {
@@ -275,82 +173,24 @@ async function probeCoreDependencies(
   }
 }
 
-// 环境检查主流程
-
 function environmentSourceMessage(
   environment: PythonEnvironment,
 ): string {
   return `运行环境来源: 后端 ${environment.startupMode}, Python ${environment.pythonSource} (${environment.pythonCmd})`;
 }
 
-/** 检查 Python 环境和所需包。 */
+/** 检查 Python 环境和所需包（只读，不安装）。 */
 export async function checkEnvironment(): Promise<EnvCheckResult> {
   const ctx = getCtx();
   ctx.sendProgress('正在检查运行环境…');
   await ensureVCRedist();
 
-  // 有效标记可跳过重量级依赖检查。
-  const marker = readEnvMarker();
-  if (marker) {
-    setCachedPythonCmd(marker.pythonCmd);
-    ctx.sendProgress(environmentSourceMessage(marker.environment));
-    const certFile = await ensureSslCertForPython(marker.pythonCmd);
-    if (certFile) ctx.sendProgress(`TLS 证书已就绪: ${certFile}`);
-    else ctx.sendProgress('WARNING 未检测到 TLS 根证书，后续联网操作可能失败');
-
-    const markerProbe = await probeCoreDependencies(marker.environment);
-    const markerBrokenDeps: string[] = [];
-    if (!markerProbe) {
-      markerBrokenDeps.push('dep-check');
-    } else {
-      for (const dependency of PYTHON_DEPENDENCY_SPECS) {
-        if (!markerProbe[dependency.key]) {
-          markerBrokenDeps.push(dependency.packageName);
-        }
-      }
-      if (markerProbe.autowsgr == null) markerBrokenDeps.push('autowsgr');
-      if (!markerProbe.backendRuntimeContract) {
-        markerBrokenDeps.push('autowsgr-runtime-contract');
-      }
-    }
-
-    if (markerBrokenDeps.length === 0) {
-      // 自动模式下每次启动检查 autowsgr 更新。
-      const markerAutowsgrVersion = markerProbe?.autowsgr ?? marker.autowsgrVersion;
-      let finalVer = markerAutowsgrVersion;
-      if (shouldAutoUpdate(marker.environment)) {
-        const updatedVer = await autoUpdateAutowsgr(marker.pythonCmd, buildAutoUpdateDeps());
-        finalVer = updatedVer ?? markerAutowsgrVersion;
-        if (updatedVer && updatedVer !== markerAutowsgrVersion) {
-          writeEnvMarker(
-            marker.environment,
-            marker.pythonVersion,
-            finalVer,
-          );
-        }
-      } else {
-        ctx.sendProgress(autoUpdateSkipMessage(marker.environment));
-      }
-      ctx.sendProgress(`环境就绪 (${marker.pythonVersion}, autowsgr ${finalVer}) ✓`);
-      return {
-        pythonCmd: marker.pythonCmd,
-        pythonVersion: marker.pythonVersion,
-        missingPackages: [],
-        allReady: true,
-      };
-    }
-
-    ctx.sendProgress(`检测到依赖异常 (${markerBrokenDeps.join(', ')})，重新执行完整检查…`);
-    try { fs.unlinkSync(ENV_READY_MARKER()); } catch { /* 忽略清理失败。 */ }
-  }
-
-  // 标记无效时执行完整检查。
-  ctx.sendProgress('正在检查 Python 环境…');
   const pythonCmd = await findPython();
   if (!pythonCmd) {
     ctx.sendProgress('WARNING 未找到兼容的 Python（需要 3.12 或 3.13）');
     return { pythonCmd: null, pythonVersion: null, missingPackages: [], allReady: false };
   }
+  setCachedPythonCmd(pythonCmd);
 
   let environment: PythonEnvironment;
   try {
@@ -382,105 +222,46 @@ export async function checkEnvironment(): Promise<EnvCheckResult> {
 
   ctx.sendProgress('正在检查依赖包…');
   const missingPackages: string[] = [];
-
-  let autowsgrVersion = '';
-  try {
-    const depResult = await probeCoreDependencies(environment);
-    if (!depResult) {
-      throw new Error('依赖探测失败');
-    }
-
-    for (const dependency of PYTHON_DEPENDENCY_SPECS) {
-      if (depResult[dependency.key]) {
-        ctx.sendProgress(`  ${dependency.packageName} \u2713`);
-      } else {
-        missingPackages.push(dependency.packageName);
-        ctx.sendProgress(`  ${dependency.packageName} \u2717`);
-      }
-    }
-
-    if (depResult.autowsgr != null) {
-      const ver = String(depResult.autowsgr);
-      ctx.sendProgress(`  autowsgr ${ver} \u2713`);
-      autowsgrVersion = ver;
-    } else {
-      missingPackages.push('autowsgr');
-      ctx.sendProgress(`  autowsgr \u2717`);
-    }
-    if (depResult.backendRuntimeContract) {
-      ctx.sendProgress('  AutoWSGR GUI 运行契约 ✓');
-    } else {
-      missingPackages.push('autowsgr-runtime-contract');
-      ctx.sendProgress(
-        '  AutoWSGR GUI 运行契约 ✗  请更新后端版本',
-      );
-    }
-  } catch {
+  const depResult = await probeCoreDependencies(environment);
+  if (!depResult) {
     missingPackages.push(
-      ...PYTHON_DEPENDENCY_SPECS.map(
-        dependency => dependency.packageName,
-      ),
+      ...PYTHON_DEPENDENCY_SPECS.map(dependency => dependency.packageName),
       'autowsgr',
     );
     ctx.sendProgress('  依赖检查失败');
-  }
-
-  const forceBackendInstall = shouldForceManagedBackendInstall(environment);
-  const allReady = missingPackages.length === 0;
-  if (!allReady && forceBackendInstall) {
-    ctx.sendProgress('覆盖安装后正在增量更新后端及依赖…');
-    const updatedVer = await autoUpdateAutowsgr(
-      pythonCmd,
-      buildAutoUpdateDeps(),
-      true,
-    );
-    if (updatedVer) {
-      writeEnvMarker(environment, pythonVersion || '', updatedVer);
-      ctx.sendProgress(`环境增量更新完成 (autowsgr ${updatedVer}) ✓`);
-      return {
-        pythonCmd,
-        pythonVersion,
-        missingPackages: [],
-        allReady: true,
-      };
-    }
-    ctx.sendProgress('WARNING 增量更新未完成，将尝试修复缺失依赖');
-  }
-
-  if (allReady) {
-    ctx.sendProgress('依赖检查通过 ✓');
-
-    // 检查 ADB 可用性。
-    const adbDir = path.join(ctx.appRoot(), 'adb');
-    const builtinAdb = path.join(adbDir, 'adb.exe');
-    if (fs.existsSync(builtinAdb)) {
-      ctx.sendProgress('ADB (内置) ✓');
-    } else {
-      ctx.sendProgress('ADB (内置) ✗  将使用模拟器自带 ADB');
-    }
-
-    // 自动模式下检查并更新 autowsgr。
-    let finalVer = autowsgrVersion;
-    if (shouldAutoUpdate(environment) || forceBackendInstall) {
-      const updatedVer = await autoUpdateAutowsgr(
-        pythonCmd,
-        buildAutoUpdateDeps(),
-        forceBackendInstall,
-      );
-      finalVer = updatedVer || autowsgrVersion;
-      if (forceBackendInstall && !updatedVer) {
-        ctx.sendProgress('WARNING 本包固定后端提交强制更新未完成，下次启动将重试');
-        return {
-          pythonCmd,
-          pythonVersion,
-          missingPackages: [],
-          allReady: true,
-        };
+  } else {
+    for (const dependency of PYTHON_DEPENDENCY_SPECS) {
+      if (depResult[dependency.key]) {
+        ctx.sendProgress(`  ${dependency.packageName} ✓`);
+      } else {
+        missingPackages.push(dependency.packageName);
+        ctx.sendProgress(`  ${dependency.packageName} ✗`);
       }
-    } else {
-      ctx.sendProgress(autoUpdateSkipMessage(environment));
     }
-    writeEnvMarker(environment, pythonVersion || '', finalVer);
+    if (depResult.autowsgr != null) {
+      ctx.sendProgress(`  autowsgr ${depResult.autowsgr} ✓`);
+    } else {
+      missingPackages.push('autowsgr');
+      ctx.sendProgress('  autowsgr ✗');
+    }
+  }
+
+  const allReady = missingPackages.length === 0;
+  if (allReady) {
+    if (environment.startupMode === 'managed') {
+      const manifest = readBundledBackendManifest();
+      if (manifest) {
+        const commit = manifest.commit ? ` @ ${manifest.commit.slice(0, 8)}` : '';
+        ctx.sendProgress(`内置后端 ${manifest.autowsgr_version}${commit} ✓`);
+      }
+    }
+    const builtinAdb = path.join(ctx.appRoot(), 'adb', 'adb.exe');
+    ctx.sendProgress(
+      fs.existsSync(builtinAdb)
+        ? 'ADB (内置) ✓'
+        : 'ADB (内置) ✗  将使用模拟器自带 ADB',
+    );
+    ctx.sendProgress('依赖检查通过 ✓');
   }
 
   return {

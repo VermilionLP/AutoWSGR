@@ -174,8 +174,8 @@ function testGuiUpdatePolicy() {
     fs.readFileSync(path.join(root, 'package.json'), 'utf8'),
   );
   const packagePolicy = resolveGuiReleasePolicy(packageJson.version);
-  assert.equal(packageJson.build.publish.owner, 'yltx');
-  assert.equal(packageJson.build.publish.repo, 'AutoWSGR-GUI');
+  assert.equal(packageJson.build.publish.owner, 'VermilionLP');
+  assert.equal(packageJson.build.publish.repo, 'AutoWSGR');
   assert.equal(
     require(path.join(root, 'build', 'electron-builder.release.cjs'))
       .publish.channel,
@@ -183,7 +183,7 @@ function testGuiUpdatePolicy() {
   );
 
   const workflow = fs.readFileSync(
-    path.join(root, '.github', 'workflows', 'release.yml'),
+    path.join(root, '..', '.github', 'workflows', 'gui-release.yml'),
     'utf8',
   );
   const releaseWorkflow = yaml.load(workflow);
@@ -210,8 +210,10 @@ function testGuiUpdatePolicy() {
     /steps\.version\.outputs\.CHANNEL/,
   );
   assert.match(workflow, /AutoWSGR-GUI-Setup-/);
-  assert.match(workflow, /Verify pinned stable backend/);
-  assert.match(workflow, /manifest\.id -ne "stable"/);
+  // 后端随仓库内置：发布流程使用本仓库后端，不再 checkout 外部固定提交。
+  assert.doesNotMatch(workflow, /backend-distribution\.json/);
+  assert.match(workflow, /npm run dist/);
+  assert.match(workflow, /working-directory: gui/);
   assert.match(workflow, /PRERELEASE/);
   assert.match(workflow, /Preflight release destinations/);
   assert.match(workflow, /releases\?per_page=100/);

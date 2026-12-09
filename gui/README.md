@@ -118,22 +118,17 @@ GUI 负责配置、编辑和管理 YAML，并通过 HTTP 与 WebSocket 连接 Au
 - 如果必须回退，应先退出 2.x，使用旧安装器重新安装，再从上述备份恢复旧格式
   数据；不要让旧版直接使用或覆盖唯一的 2.x `userData`。
 
-默认的 `managed` 模式由 GUI 管理 Python 和 AutoWSGR 依赖。依赖安装到程序自己的 `python/site-packages/`，不会写入系统 Python 的全局包目录。
-
-安装包不预装 `python/site-packages`。首次使用 `managed` 模式时需要联网安装 GUI
-锁定提交的 AutoWSGR 及其依赖，准备时间受网络影响。离线使用或联调后端源码时，
-应在设置页选择 `external` 模式并指定已有 AutoWSGR 仓库和 Python 环境。
+安装包已内置 Python 3.12、AutoWSGR 后端（与 GUI 同一版本）、全部依赖和 OCR 模型，
+首次启动无需联网安装。程序按当前用户安装，不需要管理员权限。关闭 GUI 时后端随之退出。
 
 遇到环境问题时，可以运行 `debug_deps.bat` 生成诊断信息。
 
 ### 发布包内容
 
-GUI 2.1.0 稳定版安装包包含并验收以下运行内容：
-
-- AutoWSGR-GUI、便携版 Python 3.12、pip、ADB 和 VC++ 运行库。
+- AutoWSGR-GUI、便携版 Python 3.12、ADB 和 VC++ 运行库。
+- 预装在 `python/site-packages/` 的 AutoWSGR 后端及锁定依赖，EasyOCR 模型。
 - 地图、系统出征计划、系统舰队方案、系统日常计划和舰船资料库。
-- 安装与环境诊断脚本、舰船资料更新工具。
-- AutoWSGR 固定来源信息；主库本体在首次环境准备时安装。
+- 环境诊断脚本、舰船资料更新工具。
 
 用户 YAML、`usersettings.yaml`、`gui_settings.json` 和 `task_groups.json` 不进入
 安装包，也不会因更新系统资源而被覆盖。
@@ -148,8 +143,8 @@ GUI 2.1.0 稳定版安装包包含并验收以下运行内容：
 - AutoWSGR 后端需要 Python 3.12 或 3.13
 
 ```powershell
-git clone https://github.com/yltx/AutoWSGR-GUI.git
-cd AutoWSGR-GUI
+git clone https://github.com/VermilionLP/AutoWSGR.git
+cd AutoWSGR\gui
 npm install
 npm run dev
 ```
@@ -162,10 +157,9 @@ npm run dev
 
 适合普通用户：
 
-- GUI 查找或准备可用的 Python。
-- AutoWSGR 及依赖由 GUI 安装到本地 `python/site-packages/`。
-- GUI 启动并管理 uvicorn 后端进程。
-- 自动更新策略由设置页的更新模式控制。
+- 使用安装包内置的 Python 和 AutoWSGR 后端，不联网安装。
+- GUI 启动并管理 uvicorn 后端进程，GUI 退出时后端随之退出。
+- 后端随 GUI 一起更新。
 
 ### external
 
@@ -256,7 +250,6 @@ GUI 保存的 YAML 必须通过当前前端校验，并最终符合 AutoWSGR 后
 ├── scripts/                    # 构建、Python 和 ADB 准备脚本
 ├── docs/                       # 使用与架构文档
 ├── build/                      # electron-builder / NSIS 配置
-├── setup.bat                   # Windows 环境配置脚本
 ├── debug_deps.bat              # 环境诊断脚本
 ├── package.json
 └── tsconfig.json

@@ -142,12 +142,3 @@ export function buildPythonProcessEnv(
   }
   return result;
 }
-
-/** 返回 pip 安装目标参数；外部解释器使用自身环境时返回空数组。 */
-export function installTargetArgs(
-  environment: PythonEnvironment,
-): string[] {
-  return environment.installTarget
-    ? ['--target', environment.installTarget]
-    : [];
-}

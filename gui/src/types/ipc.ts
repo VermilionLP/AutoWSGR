@@ -365,10 +365,7 @@ export interface ElectronBridge {
     missingPackages: string[];
     allReady: boolean;
   }>;
-  installDeps: () => Promise<{ success: boolean; output: string }>;
   startBackend: () => Promise<{ success: boolean; message: string }>;
-  runSetup: () => Promise<{ success: boolean; output: string }>;
-  installPortablePython: () => Promise<{ success: boolean }>;
   checkGuiUpdates: () => Promise<
     | { status: 'available'; version: string }
     | { status: 'up-to-date' }
@@ -378,7 +375,6 @@ export interface ElectronBridge {
     callback: (status: GuiUpdateStatus) => void,
   ) => void;
   onBackendLog: (callback: (line: string) => void) => void;
-  onSetupLog: (callback: (text: string) => void) => void;
   getAppVersion: () => string;
   getBackendPort: () => number;
   setBackendPort: (port: number) => Promise<void>;

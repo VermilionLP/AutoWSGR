@@ -1589,6 +1589,24 @@ function Restore-RuntimeArtifact {
     Assert-RuntimeSnapshot $destination $artifact "$Label destination"
 }
 
+# The new installer ships its own python\site-packages (bundled backend), so a
+# committed upgrade discards the staged old runtime instead of moving it back.
+# A rolled-back upgrade still returns the old runtime to the old install.
+function Remove-StagedRuntimeArtifact {
+    param([object]$Manifest)
+    $source = Get-ManifestRuntimeSource $Manifest
+    if ($null -eq $source) { return }
+    $artifact = $source.runtimeArtifact
+    $staging = [string]$artifact.stagingPath
+    if (-not [IO.Directory]::Exists($staging)) { return }
+    Assert-RuntimeSnapshot $staging $artifact 'Managed runtime staging'
+    Assert-ManagedRuntimeTreeSafe $staging
+    [IO.Directory]::Delete('\\?\' + $staging, $true)
+    if (Test-Path -LiteralPath $staging) {
+        throw "Managed runtime staging still exists after deletion: $staging"
+    }
+}
+
 function Assert-RuntimePreserved {
     param([object]$Manifest)
     $source = Get-ManifestRuntimeSource $Manifest
@@ -1805,9 +1823,7 @@ function Invoke-CommitUpgrade {
         Assert-TransactionBackups $transaction
         $restoreEntries = @(Get-RestoreEntriesFromTransaction $transaction)
         Restore-TransactionEntries $restoreEntries $targetRoot
-        Restore-RuntimeArtifact (
-            $transaction.Manifest
-        ) $targetRoot 'Managed runtime restore'
+        Remove-StagedRuntimeArtifact $transaction.Manifest
         Write-TransactionManifestState $transaction 'restored'
     }
     if ([string]$transaction.Manifest.state -eq 'restored') {
@@ -1819,14 +1835,7 @@ function Invoke-CommitUpgrade {
             )
         }
         Assert-EntriesCovered $restoreEntries $targetEntries 'Legacy restore target'
-        $runtimeSource = Get-ManifestRuntimeSource $transaction.Manifest
-        if ($null -ne $runtimeSource) {
-            Assert-RuntimeSnapshot (
-                Get-ContainedPath $targetRoot (
-                    [string]$runtimeSource.runtimeArtifact.relativePath
-                )
-            ) $runtimeSource.runtimeArtifact 'Managed runtime restore target'
-        }
+        Remove-StagedRuntimeArtifact $transaction.Manifest
         Write-TransactionManifestState $transaction 'complete'
         return
     }

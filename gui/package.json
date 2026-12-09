@@ -1,6 +1,6 @@
 {
   "name": "wsgrgui",
-  "version": "2.1.2",
+  "version": "3.0.0",
   "description": "AutoWSGR YAML 管理与自动化桌面界面",
   "main": "dist/electron/main.js",
   "scripts": {
@@ -39,7 +39,8 @@
     "prepare-python": "node scripts/prepare-python.js",
     "prepare-adb": "node scripts/prepare-adb.js",
     "pack": "npm run clean:release && npm run build && electron-builder --dir --config build/electron-builder.release.cjs --publish never",
-    "dist": "npm run clean:release && npm run prepare-python && npm run prepare-adb && npm run build && electron-builder --config build/electron-builder.release.cjs --publish never"
+    "dist": "npm run clean:release && npm run prepare-python && npm run prepare-adb && npm run prepare-backend && npm run build && electron-builder --config build/electron-builder.release.cjs --publish never",
+    "prepare-backend": "node scripts/prepare-backend.js"
   },
   "devDependencies": {
     "@electron/asar": "^3.4.1",
@@ -85,10 +86,6 @@
         ]
       },
       {
-        "from": "setup.bat",
-        "to": "setup.bat"
-      },
-      {
         "from": "debug_deps.bat",
         "to": "debug_deps.bat"
       },
@@ -99,6 +96,13 @@
           "update_ship_library.py",
           "native_fleet_types.py"
         ]
+      },
+      {
+        "from": "ocr-models",
+        "to": "ocr-models",
+        "filter": [
+          "*.pth"
+        ]
       }
     ],
     "extraFiles": [
@@ -107,8 +111,7 @@
         "to": "python",
         "filter": [
           "**/*",
-          "!site-packages",
-          "!site-packages/**"
+          "!**/__pycache__/**"
         ]
       },
       {
@@ -150,8 +153,8 @@
     },
     "publish": {
       "provider": "github",
-      "owner": "yltx",
-      "repo": "AutoWSGR-GUI",
+      "owner": "VermilionLP",
+      "repo": "AutoWSGR",
       "channel": "latest"
     }
   }

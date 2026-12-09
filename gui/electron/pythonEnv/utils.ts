@@ -34,19 +34,6 @@ export function localSitePackages(): string {
   return path.join(getCtx().appRoot(), 'python', 'site-packages');
 }
 
-/** 构造优先使用项目包目录的 pip 环境。 */
-export function pipEnv(): NodeJS.ProcessEnv {
-  const localSite = localSitePackages();
-  const existing = process.env.PYTHONPATH || '';
-  return {
-    ...process.env,
-    PYTHONUSERBASE: path.join(getCtx().appRoot(), 'python'),
-    PYTHONPATH: existing
-      ? `${localSite}${path.delimiter}${existing}`
-      : localSite,
-  };
-}
-
 function isExistingFile(filePath: string | undefined): filePath is string {
   return !!filePath && fs.existsSync(filePath);
 }
@@ -175,32 +162,5 @@ export function ensurePthFile(): void {
       changed = true;
     }
     if (changed) fs.writeFileSync(pthFile, content, 'utf-8');
-  }
-}
-
-// pip 管理
-
-/** 确保 pip 可用，缺失时自动安装。 */
-export async function ensurePip(pythonCmd: string): Promise<boolean> {
-  const ctx = getCtx();
-  try {
-    await execAsync(`"${pythonCmd}" -m pip --version`, { windowsHide: true, timeout: 15000 });
-    return true;
-  } catch { /* pip 不可用时继续安装。 */ }
-
-  if (isLocalPython(pythonCmd)) ensurePthFile();
-
-  ctx.sendProgress('pip 未就绪，正在安装…');
-  const getPipPath = path.join(ctx.getTempDir(), 'get-pip.py');
-  try {
-    await execAsync(`curl -sSL -o "${getPipPath}" "https://bootstrap.pypa.io/get-pip.py"`, { windowsHide: true, timeout: 60000 });
-    await execAsync(`"${pythonCmd}" "${getPipPath}"`, { windowsHide: true, timeout: 120000 });
-    try { fs.unlinkSync(getPipPath); } catch { /* 忽略清理失败。 */ }
-    ctx.sendProgress('pip 安装完成 ✓');
-    return true;
-  } catch {
-    ctx.sendProgress('ERROR pip 安装失败');
-    try { fs.unlinkSync(getPipPath); } catch { /* 忽略清理失败。 */ }
-    return false;
   }
 }

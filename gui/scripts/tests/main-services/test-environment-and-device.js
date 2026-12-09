@@ -96,7 +96,7 @@ function testBackendShipNamesPath() {
   startupMode = 'managed';
 }
 
-/** 验证 Python 校验、检查和安装入口的原有返回语义。 */
+/** 验证 Python 校验和检查入口；后端内置后服务不再提供安装入口。 */
 async function testPythonEnvironmentService() {
   const state = {
     exists: false,
@@ -107,8 +107,6 @@ async function testPythonEnvironmentService() {
   };
   const calls = {
     check: 0,
-    install: [],
-    portable: 0,
   };
   const service = new PythonEnvironmentService({
     fileExists: () => state.exists,
@@ -117,18 +115,9 @@ async function testPythonEnvironmentService() {
       return state.version;
     },
     isAllowedVersion: () => state.allowed,
-    findPython: async () => state.pythonPath,
     checkEnvironment: async () => {
       calls.check += 1;
       return { ready: true, pythonCmd: 'python.exe' };
-    },
-    installDependencies: async pythonPath => {
-      calls.install.push(pythonPath);
-      return { success: true, output: 'installed' };
-    },
-    installPortablePython: async () => {
-      calls.portable += 1;
-      return { success: true };
     },
   });
 
@@ -167,21 +156,8 @@ async function testPythonEnvironmentService() {
   });
   assert.equal(calls.check, 1);
 
-  assert.deepEqual(await service.installDependencies(), {
-    success: false,
-    output: '找不到 Python',
-  });
-  state.pythonPath = 'C:\\Python313\\python.exe';
-  assert.deepEqual(await service.installDependencies(), {
-    success: true,
-    output: 'installed',
-  });
-  assert.deepEqual(calls.install, ['C:\\Python313\\python.exe']);
-
-  assert.deepEqual(await service.installPortablePython(), {
-    success: true,
-  });
-  assert.equal(calls.portable, 1);
+  assert.equal(typeof service.installDependencies, 'undefined');
+  assert.equal(typeof service.installPortablePython, 'undefined');
 }
 
 /** 验证 ADB 命令参数、设备解析和状态确认保持不变。 */
@@ -405,8 +381,8 @@ async function testCudaEnvironmentService() {
     contractEnvironment,
   );
   assert.match(capabilityProbe, /gui-runtime-env-v1/);
-  assert.match(capabilityProbe, /AUTOWSGR_SAVE_IMAGES/);
-  assert.match(capabilityProbe, /AUTOWSGR_OCR_GPU_MODE/);
+  assert.match(capabilityProbe, /GUI 后端来源错误/);
+  assert.doesNotMatch(capabilityProbe, /unittest\.mock/);
   const backendBootstrap = buildBackendBootstrap(
     contractEnvironment,
     16710,

@@ -1,8 +1,8 @@
 /**
- * 稳定版后端来源与覆盖升级回归测试。
+ * 内置后端分发与覆盖升级回归测试。
  *
- * 模拟安装包 resources 目录，验证运行时只读取 OpenWSGR 的固定提交，
- * 并通过 Windows PowerShell 5.1 直接验证旧数据保留/恢复和安装目录进程关闭契约。
+ * 验证安装包不再携带在线安装后端所需的清单和脚本，
+ * 并通过 Windows PowerShell 5.1 直接验证旧数据保留/恢复、旧运行时丢弃和安装目录进程关闭契约。
  */
 const assert = require('node:assert/strict');
 const { execFileSync, spawn, spawnSync } = require('node:child_process');
@@ -699,34 +699,13 @@ finally {
 }
 
 try {
-  fs.copyFileSync(
-    path.join(root, 'build', 'backend-distribution.json'),
-    path.join(resources, 'backend-distribution.json'),
-  );
-  const script = [
-    "Object.defineProperty(process, 'resourcesPath', {",
-    '  value: process.argv[1],',
-    '});',
-    'const requirement = require(process.argv[2]);',
-    'process.stdout.write(JSON.stringify({',
-    '  distribution: requirement.BACKEND_DISTRIBUTION,',
-    '  requirement: requirement.MANAGED_AUTOWSGR_REQUIREMENT,',
-    '}));',
-  ].join('\n');
-  const result = JSON.parse(execFileSync(
-    process.execPath,
-    ['-e', script, resources, modulePath],
-    { encoding: 'utf8' },
-  ));
-
-  assert.equal(result.distribution.id, 'stable');
+  // 后端随安装包内置（scripts/prepare-backend.js），不再有在线安装用的固定提交清单。
   assert.equal(
-    result.distribution.repository,
-    'OpenWSGR/AutoWSGR',
+    fs.existsSync(path.join(root, 'build', 'backend-distribution.json')),
+    false,
   );
-  assert.equal(result.distribution.ref, 'main');
-  assert.equal(result.distribution.forceUpdateOnInstall, true);
-  assert.match(result.requirement, /OpenWSGR\/AutoWSGR/);
+  assert.equal(fs.existsSync(modulePath), false, 'backendRequirement 模块应已删除');
+  assert.equal(fs.existsSync(path.join(root, 'setup.bat')), false);
 
   const installer = fs.readFileSync(
     path.join(root, 'build', 'installer.nsh'),
@@ -840,6 +819,36 @@ try {
     /RMDir \/r "\$INSTDIR\\python\\site-packages"/,
     '主动卸载不能使用不支持超长路径的 NSIS 递归删除',
   );
+  const customInstallModeMacro = installerMacro(installer, 'customInstallMode');
+  assert.match(
+    customInstallModeMacro,
+    /!ifndef BUILD_UNINSTALLER[\s\S]*StrCpy \$isForceCurrentInstall "1"[\s\S]*!endif/,
+    '安装程序必须强制按当前用户安装，且不影响卸载程序',
+  );
+  assert.match(
+    fs.readFileSync(
+      path.join(root, 'node_modules', 'app-builder-lib', 'templates', 'nsis', 'multiUserUi.nsh'),
+      'utf8',
+    ),
+    /!insertmacro customInstallMode/,
+    'electron-builder 模板必须调用 customInstallMode',
+  );
+  const pythonExtraFiles = packageMetadata.build.extraFiles.find(
+    entry => entry.from === 'python',
+  );
+  assert.ok(pythonExtraFiles, '缺少内置 Python 打包配置');
+  assert.equal(
+    pythonExtraFiles.filter.some(pattern => pattern.includes('site-packages')),
+    false,
+    '内置后端所在的 site-packages 必须打入安装包',
+  );
+  assert.ok(
+    packageMetadata.build.extraResources.some(
+      entry => entry.from === 'ocr-models' && entry.to === 'ocr-models',
+    ),
+    'OCR 模型必须打入安装包',
+  );
+  assert.match(packageMetadata.scripts.dist, /prepare-backend/);
   assert.match(
     installer,
     /-Action remove-managed-runtime -InstallDirectory "\$INSTDIR"/,
@@ -1559,6 +1568,15 @@ try {
     'commit-upgrade 必须拒绝重新传入 live source 身份',
   );
 
+  // 新安装包自带内置后端：NSIS 先写入新的 python\site-packages，再提交事务。
+  const bundledRuntime = path.join(dualTarget, 'python', 'site-packages');
+  const bundledRuntimeFiles = new Map([['bundled-backend.marker', 'bundled']]);
+  writeFixtureFiles(bundledRuntime, bundledRuntimeFiles);
+  const dualStagingPath = sourceForHive(
+    singleTransaction(dualTransactionRoot, 'commit 前事务').manifest,
+    'HKCU',
+  ).runtimeArtifact.stagingPath;
+  assert.equal(fs.existsSync(dualStagingPath), true, 'commit 前旧 runtime 应在 staging');
   assertHelperSucceeded(
     runCommitUpgrade(
       dualTransactionRoot,
@@ -1578,14 +1596,15 @@ try {
     [...hkcuDirectories, ...hklmDirectories],
   );
   assertNoNestedPlans(dualTarget);
-  assertFixtureFiles(
-    path.join(dualTarget, 'python', 'site-packages'),
-    runtimeFiles,
-  );
-  assertFixtureDirectories(
-    path.join(dualTarget, 'python', 'site-packages'),
-    runtimeDirectories,
-  );
+  assertFixtureFiles(bundledRuntime, bundledRuntimeFiles);
+  for (const relative of runtimeFiles.keys()) {
+    assert.equal(
+      fs.existsSync(path.join(bundledRuntime, relative)),
+      false,
+      'commit 不得把旧 runtime 搬回新安装: ' + relative,
+    );
+  }
+  assert.equal(fs.existsSync(dualStagingPath), false, 'commit 必须丢弃旧 runtime staging');
   const completedDualBeforeRetry = snapshotTree(dualTransactionRoot);
   const dualTargetBeforeRetry = snapshotTree(dualTarget);
   assertHelperSucceeded(

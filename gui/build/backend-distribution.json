@@ -1,7 +1,0 @@
-{
-  "id": "stable",
-  "repository": "OpenWSGR/AutoWSGR",
-  "ref": "main",
-  "commit": "49c28a28d80d55f1aba4bfb44c4a4a4e7e1bfc21",
-  "forceUpdateOnInstall": true
-}

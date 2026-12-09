@@ -1,5 +1,5 @@
 /**
- * 校验 Python 并编排环境检查和依赖安装。
+ * 校验 Python 并执行环境检查。后端随安装包内置，这里不再负责安装。
  */
 import { exec } from 'child_process';
 import * as fs from 'fs';
@@ -18,15 +18,10 @@ export interface PythonEnvironmentDependencies {
   fileExists(filePath: string): boolean;
   readVersion(pythonPath: string): Promise<string>;
   isAllowedVersion(version: string): boolean;
-  findPython(): Promise<string | null>;
   checkEnvironment(): Promise<EnvCheckResult>;
-  installDependencies(
-    pythonPath: string,
-  ): Promise<{ success: boolean; output: string }>;
-  installPortablePython(): Promise<{ success: boolean }>;
 }
 
-/** 统一 Python 校验、环境检查和安装入口。 */
+/** 统一 Python 校验和环境检查入口。 */
 export class PythonEnvironmentService {
   constructor(
     private readonly dependencies: PythonEnvironmentDependencies,
@@ -97,22 +92,5 @@ export class PythonEnvironmentService {
   /** 执行现有 Python 环境检查流程。 */
   check(): Promise<EnvCheckResult> {
     return this.dependencies.checkEnvironment();
-  }
-
-  /** 查找 Python 后安装后端依赖。 */
-  async installDependencies(): Promise<{
-    success: boolean;
-    output: string;
-  }> {
-    const pythonPath = await this.dependencies.findPython();
-    if (!pythonPath) {
-      return { success: false, output: '找不到 Python' };
-    }
-    return this.dependencies.installDependencies(pythonPath);
-  }
-
-  /** 安装或初始化现有便携 Python。 */
-  installPortablePython(): Promise<{ success: boolean }> {
-    return this.dependencies.installPortablePython();
   }
 }

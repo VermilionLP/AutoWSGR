@@ -1,7 +1,4 @@
-/** 编排运行环境准备、依赖安装和 GUI 更新检查。 */
-/**
- * envAndUpdates —— 环境检查、依赖安装、更新检查逻辑。
- */
+/** 编排运行环境检查和 GUI 更新检查。 */
 import type { StartupGateway } from '../../adapter/IpcAdapter.js';
 import { browserStorageStore } from '../../adapter/StorageAdapter.js';
 import { Logger } from '../../utils/Logger';
@@ -19,77 +16,33 @@ function getUpdateMode(bridge?: StartupGateway): 'auto' | 'manual' {
   }
 }
 
-/** 检查 Python 环境, 缺失时自动安装本地便携版 */
+/**
+ * 检查运行环境。后端与依赖随安装包内置，缺失时不再联网安装，
+ * 而是提示用户修复安装（托管模式）或同步本地后端环境（调试模式）。
+ */
 export async function checkAndPrepareEnv(
   bridge: StartupGateway,
 ): Promise<boolean> {
   Logger.info('正在检查运行环境…');
 
-  let env = await bridge.checkEnvironment();
-
-  if (!env.pythonCmd) {
-    if (bridge.installPortablePython) {
-      const result = await bridge.installPortablePython();
-      if (!result.success) {
-        Logger.error('Python 安装失败，请手动运行 setup.bat');
-        return false;
-      }
-    } else {
-      Logger.error('未找到 Python，请安装 Python 3.12 或 3.13');
-      return false;
-    }
-    env = await bridge.checkEnvironment();
-    if (!env.pythonCmd) {
-      Logger.error('安装后仍未检测到 Python，请重启应用');
-      return false;
-    }
-  }
-
+  const env = await bridge.checkEnvironment();
   if (env.allReady) return true;
 
-  Logger.info(`正在安装缺失依赖: ${env.missingPackages.join(', ')}…`);
-  const installResult = await bridge.installDeps();
-
-  if (!installResult.success) {
-    Logger.error('依赖安装失败，请检查日志');
-    // 原始 pip 输出仅写入日志文件，不推送到 UI 面板（可能含乱码，不适合展示）
-    Logger.logToFile(installResult.output.slice(-200));
+  const external = bridge.getBackendStartupMode?.() === 'external';
+  if (!env.pythonCmd) {
+    Logger.error(
+      external
+        ? '未找到兼容的 Python（需要 3.12 或 3.13），请检查调试设置中的 Python 路径'
+        : '内置 Python 缺失，安装可能已损坏，请重新运行安装程序',
+    );
     return false;
   }
-
-  env = await bridge.checkEnvironment();
-  if (!env.allReady) {
-    Logger.error(`仍缺少依赖: ${env.missingPackages.join(', ')}`);
-    return false;
-  }
-
-  return true;
-}
-
-/** 运行 setup.bat 安装环境 */
-export async function runSetupScript(
-  bridge: StartupGateway,
-): Promise<boolean> {
-  if (!bridge.runSetup) return false;
-
-  if (bridge.onSetupLog) {
-    bridge.onSetupLog((text) => {
-      for (const line of text.split('\n')) {
-        const trimmed = line.trim();
-        if (!trimmed) continue;
-        if (trimmed.startsWith('√')) {
-          Logger.info(trimmed);
-        } else if (trimmed.startsWith('×')) {
-          Logger.error(trimmed);
-        } else if (trimmed.includes('下载') || trimmed.includes('安装') || trimmed.includes('检测')) {
-          Logger.info(trimmed);
-        }
-      }
-    });
-  }
-
-  const result = await bridge.runSetup();
-  return result.success;
+  Logger.error(
+    external
+      ? `本地后端环境缺少依赖: ${env.missingPackages.join(', ')}。请在仓库根目录运行 uv sync`
+      : `内置后端不完整（缺少 ${env.missingPackages.join(', ')}），请重新运行安装程序`,
+  );
+  return false;
 }
 
 /** 检查更新 (非阻塞, 仅日志提示) */

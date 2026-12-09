@@ -9,9 +9,7 @@ export { isAllowedPythonVersion, findPython } from './finder';
 export {
   type EnvCheckResult,
   ensurePthFile,
-  pipEnv,
   localSitePackages,
-  ensurePip,
   ensureSslCertForPython,
   isLocalPython,
 } from './utils';
@@ -24,7 +22,6 @@ export {
   resolvePythonEnvironment,
   backendShipNamesPath,
   buildPythonProcessEnv,
-  installTargetArgs,
 } from './environment';
 
 export {
@@ -34,19 +31,8 @@ export {
   buildBackendRuntimeEnvironment,
 } from './cuda';
 
-export { checkEnvironment } from './envCheck';
-
 export {
-  type DependencyInstallPlan,
-  installPortablePython,
-  checkForUpdates,
-  buildDependencyInstallPlan,
-  installDependencies,
-} from './installer';
-
-export {
-  MANAGED_AUTOWSGR_COMMIT,
-  MANAGED_AUTOWSGR_REQUIREMENT,
-} from './backendRequirement';
-
-export { type AutoUpdateDeps, autoUpdateAutowsgr } from './updater';
+  BUNDLED_BACKEND_MANIFEST,
+  checkEnvironment,
+  readBundledBackendManifest,
+} from './envCheck';

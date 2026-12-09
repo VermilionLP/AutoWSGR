@@ -194,6 +194,14 @@ Var InstallerPowerShellPath
     DetailPrint "VC++ Redistributable 安装完成 (exit code: $0)"
   VCRedistInstalled:
 
+  ; 清理旧版本在线安装留下的环境标记；后端已随安装包内置，首次启动无需联网。
   Delete "$INSTDIR\.env_ready"
-  DetailPrint "已安排首次启动时更新本包指定的 AutoWSGR 后端"
+!macroend
+
+; 只允许按当前用户安装：运行时需要写入安装目录（如舰船名同步），
+; 安装到 Program Files 会因权限不足失败。仅作用于安装程序，卸载程序仍按原安装方式工作。
+!macro customInstallMode
+  !ifndef BUILD_UNINSTALLER
+    StrCpy $isForceCurrentInstall "1"
+  !endif
 !macroend

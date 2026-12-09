@@ -20,6 +20,7 @@ import {
 import {
   applyBackendRuntimeSettings,
   buildBackendBootstrap,
+  GUI_PARENT_PID_ENV,
   buildBackendCapabilityProbe,
   selectBackendOcrGpuMode,
   selectBackendWsgNccGpu,
@@ -27,6 +28,10 @@ import {
   type ResolvedBackendOcrGpuMode,
 } from './BackendRuntimeContract';
 import { shutdownBackendProcess } from './BackendShutdownService';
+import {
+  bundledOcrModelDir,
+  seedBundledOcrModels,
+} from './OcrModelSeeder';
 import {
   buildResourceEnvironment,
   SHIP_LIBRARY_ENV,
@@ -222,47 +227,6 @@ function verifyBackendRuntimeContract(
   });
 }
 
-/** 运行 setup.bat 安装环境。 */
-export function runSetupScript(): Promise<{
-  success: boolean;
-  output: string;
-}> {
-  return new Promise((resolve) => {
-    let setupPath = path.join(ctx.resourceRoot(), 'setup.bat');
-    if (!fs.existsSync(setupPath)) {
-      setupPath = path.join(ctx.appRoot(), 'setup.bat');
-    }
-    if (!fs.existsSync(setupPath)) {
-      resolve({ success: false, output: '找不到 setup.bat' });
-      return;
-    }
-
-    const proc = spawn('cmd.exe', ['/c', setupPath], {
-      cwd: ctx.appRoot(),
-      windowsHide: false,
-      stdio: 'pipe',
-    });
-
-    let output = '';
-    proc.stdout?.on('data', (data: Buffer) => {
-      const text = data.toString();
-      output += text;
-      ctx.sendToRenderer('setup-log', text);
-    });
-    proc.stderr?.on('data', (data: Buffer) => {
-      const text = data.toString();
-      output += text;
-      ctx.sendToRenderer('setup-log', text);
-    });
-    proc.on('close', (code) => {
-      resolve({ success: code === 0, output: output.slice(-1000) });
-    });
-    proc.on('error', (error) => {
-      resolve({ success: false, output: error.message });
-    });
-  });
-}
-
 /** 使用当前唯一 Python 环境启动 AutoWSGR 后端。 */
 export async function startBackend(): Promise<void> {
   const pythonCmd = await findPython();
@@ -360,14 +324,33 @@ export async function startBackend(): Promise<void> {
   console.log(
     `[Backend] WSG-NCC Python runtime=${wsgNccPythonRoot(ctx.resourceRoot())}`,
   );
-  const backendEnv = applyBackendRuntimeSettings(
-    resourceEnv,
-    {
-      ocrGpuMode: resolvedOcrGpuMode,
-      wsgNccGpu,
-      saveImages: saveBackendScreenshots,
-    },
-  );
+  const backendEnv = {
+    ...applyBackendRuntimeSettings(
+      resourceEnv,
+      {
+        ocrGpuMode: resolvedOcrGpuMode,
+        wsgNccGpu,
+        saveImages: saveBackendScreenshots,
+      },
+    ),
+    // 后端随 GUI 进程退出（含 GUI 崩溃），见 buildBackendBootstrap。
+    [GUI_PARENT_PID_ENV]: String(process.pid),
+  };
+
+  try {
+    const seeded = seedBundledOcrModels(bundledOcrModelDir(ctx.resourceRoot()));
+    if (seeded.copied.length > 0) {
+      ctx.sendToRenderer(
+        'backend-log',
+        `[GUI] 已安装内置 OCR 模型: ${seeded.copied.join(', ')}`,
+      );
+    }
+  } catch (error: unknown) {
+    // 复制失败时后端仍会按原逻辑联网下载模型，不阻断启动。
+    console.warn(
+      `[Backend] 内置 OCR 模型复制失败: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 
   await verifyBackendRuntimeContract(
     pythonCmd,

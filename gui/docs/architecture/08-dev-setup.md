@@ -103,7 +103,8 @@ scripts/tests/
 | `npm run test:migrations` | userData、旧方案、任务组和真实语料 |
 | `npm run test:api-contract` | GUI 与 AutoWSGR API/舰种契约 |
 | `npm run test:python-environment` | managed/external、CUDA 和环境一致性 |
-| `npm run test:backend-distribution` | 打包后端来源和更新策略 |
+| `npm run test:backend-distribution` | 内置后端打包配置和覆盖升级事务 |
+| `npm run prepare-backend` | 把仓库后端和锁定依赖预装进 `python/site-packages`，下载 OCR 模型 |
 | `npm run test:release-package` | 安装包运行时和资源 |
 | `npm run test:event-resources` | 活动资源和地图加载 |
 | `npm run test:map-intel` | 地图情报同步、校验和原子快照 |
@@ -143,22 +144,18 @@ node scripts/tests/test-api-contract.js
 
 ## 发布
 
-`.github/workflows/release.yml` 当前：
+仓库根目录 `.github/workflows/gui-release.yml`：
 
-1. 接受 `v*` tag 或手动触发。
-2. Stable 使用 `X.Y.Z` / `latest`，Alpha 使用
-   `X.Y.Z-alpha[.N]` / `alpha`。
-3. 校验仓库中已经审查的稳定后端固定提交，不跟随移动分支。
-4. `npm run dist` 并按有效版本输出到对应频道目录。
-5. `npm run test:release-package` 校验有效频道、安装包和更新清单。
-6. Stable 发布前要求同版本线 Alpha 桥已经发布，并将桥接 Alpha 资产附加到
-   Stable Release，供旧 Alpha 客户端迁移。
-7. Stable 完整资产同时发布到旧 `yltx/AutoWSGR-GUI` feed，供 1.4.x
-   客户端发现；目标权限和版本冲突必须在构建前预检。
+1. 推送 `v*` tag 触发（本 fork 的 `main` 会被上游同步覆盖，发布不经过 `main`）。
+2. Stable 使用 `X.Y.Z` / `latest`，Alpha 使用 `X.Y.Z-alpha[.N]` / `alpha`。
+3. 校验 `package.json` 与 `package-lock.json` 版本一致，并预检 Release 是否已存在。
+4. `uv sync` 安装仓库后端，运行后端 pytest 和 GUI 发布门禁测试。
+5. `npm run dist`：准备内置 Python、ADB、内置后端和 OCR 模型后打包。
+6. `npm run test:release-package` 校验内置后端、依赖、模型、频道和更新清单。
+7. 发布到本仓库（`VermilionLP/AutoWSGR`）的 GitHub Releases；Stable 先建草稿，全部资产上传后再发布。
 
 `build/electron-builder.release.cjs` 根据有效版本将输出放到 `release/latest`
-或 `release/alpha`，并打包 `build/backend-distribution.json`。本地候选可通过
-`AUTOWSGR_RELEASE_VERSION` 覆盖包内版本而不修改受跟踪版本文件。
+或 `release/alpha`。本地候选可通过 `AUTOWSGR_RELEASE_VERSION` 覆盖包内版本而不修改受跟踪版本文件。
 
 ## 安装包边界
 

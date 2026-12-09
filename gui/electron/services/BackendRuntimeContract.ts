@@ -2,13 +2,11 @@
  * 定义 GUI 与 AutoWSGR 后端之间的正式运行契约。
  *
  * GUI 只通过环境变量控制 OCR 加速和截图保存，不修改后端类、
- * 函数或日志模块的私有成员。启动前会检查当前后端是否支持这些
- * 环境变量，并确认实际导入的源码来自当前环境声明的唯一来源。
+ * 函数或日志模块的私有成员。后端与 GUI 同仓库同版本发布，环境变量
+ * 契约由后端测试保证；启动前只确认实际导入的源码来自当前环境声明的
+ * 唯一来源，且 server app 是 ASGI 应用。
  */
 import type { PythonEnvironment } from '../pythonEnv';
-import {
-  buildBackendRuntimeContractProbeLines,
-} from '../pythonEnv/backendContractProbe';
 
 export type BackendOcrGpuMode = 'auto' | 'cpu' | 'cuda';
 export type ResolvedBackendOcrGpuMode = Exclude<
@@ -23,6 +21,9 @@ export interface BackendRuntimeSettings {
 }
 
 export const BACKEND_RUNTIME_CONTRACT = 'gui-runtime-env-v1';
+
+/** GUI 主进程 PID；后端引导脚本据此在 GUI 退出或崩溃时自行退出。 */
+export const GUI_PARENT_PID_ENV = 'AUTOWSGR_GUI_PARENT_PID';
 
 /** 将 GUI 模式与 CUDA 探测结果转换为后端支持的明确模式。 */
 export function selectBackendOcrGpuMode(
@@ -100,8 +101,6 @@ export function buildBackendCapabilityProbe(
   return [
     ...pythonPathSetup(environment),
     ...sourceVerification(environment),
-    ...buildBackendRuntimeContractProbeLines(),
-    '_verify_gui_runtime_contract()',
     'from autowsgr.server.main import app as _backend_app',
     'import inspect as _inspect',
     'if not callable(_backend_app):',
@@ -112,6 +111,41 @@ export function buildBackendCapabilityProbe(
     `print('[Contract] ${BACKEND_RUNTIME_CONTRACT}')`,
     "print('[Contract] autowsgr=' + str(_autowsgr_file))",
   ].join('\n');
+}
+
+/**
+ * 后端与 GUI 生死绑定：持有 GUI 进程句柄并等待其结束，随后立即退出。
+ * 正常退出时 GUI 会先通过进程树关闭后端；这里兜住 GUI 崩溃或被强制结束的情况，
+ * 避免后端残留占用端口和 ADB。持有句柄而非轮询 PID，不受 PID 复用影响。
+ */
+function parentWatchLines(): string[] {
+  return [
+    `_gui_parent_pid = int(os.environ.get('${GUI_PARENT_PID_ENV}', '0') or 0)`,
+    'def _exit_with_gui(pid):',
+    "    if sys.platform == 'win32':",
+    '        import ctypes',
+    '        from ctypes import wintypes',
+    "        _k32 = ctypes.WinDLL('kernel32', use_last_error=True)",
+    '        _k32.OpenProcess.restype = wintypes.HANDLE',
+    '        _k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]',
+    '        _k32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]',
+    '        _handle = _k32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE',
+    '        if _handle:',
+    '            _k32.WaitForSingleObject(_handle, 0xFFFFFFFF)',
+    '    else:',
+    '        import time',
+    '        while True:',
+    '            try:',
+    '                os.kill(pid, 0)',
+    '            except OSError:',
+    '                break',
+    '            time.sleep(2)',
+    "    print('[Bootstrap] GUI 进程已退出，后端随之退出', flush=True)",
+    '    os._exit(0)',
+    'if _gui_parent_pid > 0:',
+    '    import threading',
+    "    threading.Thread(target=_exit_with_gui, args=(_gui_parent_pid,), daemon=True, name='gui-parent-watch').start()",
+  ];
 }
 
 /** 生成通过能力检查后使用的最小后端启动脚本。 */
@@ -126,6 +160,7 @@ export function buildBackendBootstrap(
     "print('[Bootstrap] ocr_gpu_mode=' + os.environ.get('AUTOWSGR_OCR_GPU_MODE', 'cpu'))",
     "print('[Bootstrap] wsg_ncc_gpu=' + os.environ.get('AUTOWSGR_WSG_NCC_GPU', 'false'))",
     "print('[Bootstrap] save_backend_screenshots=' + os.environ.get('AUTOWSGR_SAVE_IMAGES', 'false'))",
+    ...parentWatchLines(),
     'import uvicorn',
     `uvicorn.run('autowsgr.server.main:app', host='127.0.0.1', port=${port})`,
   ].join('\n');

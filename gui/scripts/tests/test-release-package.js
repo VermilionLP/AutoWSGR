@@ -224,23 +224,52 @@ function assertReleasePackage(distribution) {
     );
   }
 
-  const packagedBackendManifest = JSON.parse(fs.readFileSync(
-    path.join(resources, 'backend-distribution.json'),
+  // 后端与依赖随安装包内置：校验内置清单、后端包和关键依赖都已打入。
+  const sitePackages = path.join(unpacked, 'python', 'site-packages');
+  const bundledBackendManifest = JSON.parse(fs.readFileSync(
+    path.join(sitePackages, '.autowsgr-bundle.json'),
     'utf8',
   ));
-  const expectedBackendManifest = JSON.parse(fs.readFileSync(
-    path.join(root, 'build', 'backend-distribution.json'),
-    'utf8',
-  ));
-  assert.deepEqual(
-    packagedBackendManifest,
-    expectedBackendManifest,
-    `${label}后端发行清单不一致`,
+  assert.equal(bundledBackendManifest.schema_version, 1, `${label}内置后端清单版本`);
+  assert.match(
+    bundledBackendManifest.autowsgr_version,
+    /^\d+\.\d+\.\d+/,
+    `${label}内置后端版本无效`,
   );
   assert.match(
-    packagedBackendManifest.commit,
+    String(bundledBackendManifest.commit),
     /^[0-9a-f]{40}$/,
-    `${label}后端必须固定到明确提交`,
+    `${label}内置后端必须记录构建提交`,
+  );
+  for (const file of [
+    'autowsgr/__init__.py',
+    'autowsgr/server/main.py',
+    'fastapi/__init__.py',
+    'uvicorn/__init__.py',
+    'easyocr/__init__.py',
+    'maa/__init__.py',
+    'wgpu/__init__.py',
+    'rendercanvas/__init__.py',
+    'requests/__init__.py',
+    'bs4/__init__.py',
+  ]) {
+    assertFile(path.join(sitePackages, file), `${label}内置依赖 ${file}`);
+  }
+  for (const model of ['craft_mlt_25k.pth', 'zh_sim_g2.pth']) {
+    assertFile(
+      path.join(resources, 'ocr-models', model),
+      `${label}内置 OCR 模型 ${model}`,
+    );
+  }
+  assert.equal(
+    fs.existsSync(path.join(resources, 'backend-distribution.json')),
+    false,
+    `${label}不应再包含在线安装用的后端发行清单`,
+  );
+  assert.equal(
+    fs.existsSync(path.join(resources, 'setup.bat')),
+    false,
+    `${label}不应再包含在线安装脚本 setup.bat`,
   );
 
   const appUpdate = yaml.load(fs.readFileSync(

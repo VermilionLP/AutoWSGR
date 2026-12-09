@@ -22,13 +22,9 @@ GUI 只接受 Python 3.12 或 3.13。查找顺序：
 | `finder.ts` | 解释器发现与版本校验 |
 | `environment.ts` | Python 来源、安装目标和后端来源描述 |
 | `dependencies.ts` | GUI/后端/资料库 Python 依赖清单 |
-| `envCheck.ts` | 完整检查和 `.env_ready` |
-| `installer.ts` | pip、便携 Python 和依赖安装 |
-| `backendRequirement.ts` | 打包后端发行清单 |
-| `backendContractProbe.ts` | AutoWSGR 正式运行契约探测 |
-| `updater.ts` | managed 后端兼容检查和固定提交安装 |
+| `envCheck.ts` | 只读环境检查和内置后端清单读取 |
 | `cuda.ts` | CUDA 环境变量和 PyTorch 能力 |
-| `utils.ts` | `_pth`、pip、环境变量和路径辅助 |
+| `utils.ts` | `_pth`、TLS 证书、环境变量和路径辅助 |
 | `index.ts` | 对 Main Service 的聚合出口 |
 
 IPC 通过 `PythonEnvironmentService` 使用这些能力。
@@ -37,27 +33,39 @@ IPC 通过 `PythonEnvironmentService` 使用这些能力。
 
 | 模式 | 后端来源 | 依赖位置 |
 |---|---|---|
-| `managed` | `build/backend-distribution.json` 指定的 GUI 受控 AutoWSGR | `{appRoot}/python/site-packages` |
+| `managed` | 安装包内置、与 GUI 同一提交构建的 AutoWSGR | `{appRoot}/python/site-packages`（只读） |
 | `external` + 内置 Python | 用户指定本地 AutoWSGR 仓库 | GUI `site-packages` + 仓库 |
 | `external` + 外部 Python | 用户指定仓库和解释器 | 解释器自身环境 + 仓库 |
 
 external 仓库无效时直接失败，不能回退 managed，也不能把 GUI site-packages
 偷偷混入外部解释器。
 
-稳定版发布流程按 `build/backend-distribution.json` 将后端固定到明确提交。安装后
-清除 `.env_ready`，首次启动按 `forceUpdateOnInstall` 完成受控更新和复核。
+## 内置后端
 
-## `.env_ready`
+托管模式下，Python、AutoWSGR 后端和全部依赖在打包时预装（`scripts/prepare-backend.js`）：
 
-`{appRoot}/.env_ready` 缓存已验证的环境身份，包括：
+1. `uv export --frozen --no-dev` 按仓库根目录 `uv.lock` 导出锁定依赖，`uv build` 构建后端 wheel。
+2. 用内置 Python 的 pip 以 `--target python/site-packages` 从空目录安装 wheel、锁定依赖和
+   GUI 额外依赖（wgpu、rendercanvas、cffi、requests、beautifulsoup4，与
+   `dependencies.ts` 的探测清单一致）。
+3. 写入 `python/site-packages/.autowsgr-bundle.json`（后端版本、构建提交）。
+4. 下载 EasyOCR 模型到 `ocr-models/`，随 `extraResources` 打包；启动后端前由
+   `OcrModelSeeder` 复制到 `~/.EasyOCR/model`（只补缺失或大小不符的文件）。
 
-- Python 路径和版本。
-- AutoWSGR 版本/来源。
-- managed/external 模式和仓库。
-- 依赖安装目标。
+运行时不联网、不调用 pip。`checkEnvironment` 只读检查解释器和依赖可导入；
+缺失即视为安装损坏，渲染层提示重新安装（external 模式提示在仓库根目录 `uv sync`）。
+后端版本随 GUI 版本发布，不再单独更新，因此不再需要 `.env_ready` 标记和跨仓库运行契约探针。
 
-快速路径仍会检查解释器、环境身份和后端契约。配置、安装目标或后端来源变化后
-删除标记；失败时不写完成标记，使下次启动继续检查。
+覆盖升级时 `installer-helper.ps1` 仍会在安装前把旧 `python\site-packages` 移到暂存目录
+（取消升级时还原），提交升级时直接丢弃，不再搬回新安装。
+
+## 进程生命周期
+
+后端与 GUI 生死绑定：
+
+- 正常退出：`before-quit` 通过 `BackendShutdownService` 结束后端进程树。
+- GUI 崩溃或被强制结束：启动脚本读取 `AUTOWSGR_GUI_PARENT_PID`，持有 GUI 进程句柄并
+  `WaitForSingleObject`，GUI 进程结束后立即 `os._exit(0)`，避免后端残留占用端口和 ADB。
 
 ## CUDA 与 OCR
 

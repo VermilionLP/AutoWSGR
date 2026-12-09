@@ -369,20 +369,8 @@ const electronBridge = {
     return ipcRenderer.invoke('check-environment');
   },
 
-  installDeps: () => {
-    return ipcRenderer.invoke('install-deps');
-  },
-
   startBackend: () => {
     return ipcRenderer.invoke('start-backend');
-  },
-
-  runSetup: () => {
-    return ipcRenderer.invoke('run-setup');
-  },
-
-  installPortablePython: () => {
-    return ipcRenderer.invoke('install-portable-python');
   },
 
   // Python 路径配置
@@ -411,9 +399,6 @@ const electronBridge = {
     ipcRenderer.on('backend-log', (_event, line: string) => callback(line));
   },
 
-  onSetupLog: (callback: (text: string) => void) => {
-    ipcRenderer.on('setup-log', (_event, text: string) => callback(text));
-  },
 } satisfies ElectronBridge;
 
 contextBridge.exposeInMainWorld('electronBridge', electronBridge);
