@@ -1,137 +1,139 @@
-/** 持有当前任务和运行状态，驱动任务消费、重试与后续任务。 */
 /**
- * Scheduler —— 前端任务调度器 (Model 层)。
+ * Scheduler —— 后端调度器的客户端 (Model 层)。
  *
- * 设计思路 (来自架构讨论):
- *   - 带优先级的生产者-消费者模型
- *   - 三类生产者: 定时器 / 手动触发 / 后触发(任务完成后自动追加)
- *   - 优先级: expedition > user_task > daily(战役/演习)
- *   - 同一时间只有一个任务在后端执行
- *   - 调度器属于 Model 层，通过回调通知 Controller
+ * 调度规则（优先级、单轮拆分、重试、轮次间隔、停止条件、远征、Cron、每日额度）全部由
+ * 后端 `autowsgr/scheduler/service` 执行，后端是唯一的调度所有者，见
+ * docs/architecture/backend-scheduler.md。本类只做三件事：
  *
- * 调度器不直接操作 UI，也不直接构建 ViewObject。
- * Controller 监听调度器事件来更新 View。
+ * 1. 把用户意图转成 `/api/scheduler/*` 请求（入队按调用顺序串行发送，保证批量入队顺序）；
+ * 2. 订阅 `/ws/events`，用后端快照和增量事件维护只读的本地视图；
+ * 3. 把事件转换为原有的 SchedulerCallbacks，使 Controller 与 View 不需要感知传输方式。
+ *
+ * 断线重连后后端会先推送完整快照，本地视图随之整体替换，GUI 不持有第二份任务状态。
  */
 import { ApiClient } from '../ApiClient';
+import type { TaskRequest } from '../../types/api.js';
 import type {
-  TaskRequest,
-  TaskResult,
-  RoundResult,
-  WsTaskCompleted,
-} from '../../types/api.js';
-import type {
-  StopCondition,
-  BathRepairConfig,
-  FleetPreset,
   BattleResultGrade,
+  NormalFightTaskConfig,
+  StopCondition,
 } from '../../types/model.js';
-import { Logger } from '../../utils/Logger';
-import { jsonCodec } from '../../adapter/index.js';
-import { RepairManager } from './RepairManager';
-import { StopConditionChecker } from './StopConditionChecker';
-import { ExpeditionTimer } from './ExpeditionTimer';
-import { TaskQueue, generateTaskId, parseUiCount } from './TaskQueue';
 import {
   TaskPriority,
-  type LogicalTaskCancelReason,
-  type SchedulerTaskType,
-  type SchedulerTask,
-  type SchedulerStatus,
   type SchedulerCallbacks,
+  type SchedulerStatus,
+  type SchedulerTask,
+  type SchedulerTaskType,
   type SchedulerWaitingTask,
 } from '../../types/scheduler';
-import { toBackendName } from '../../shared/shipNameNormalizer.js';
+import type {
+  QuotaSnapshot,
+  SchedulerAddTaskRequest,
+  SchedulerEvent,
+  SchedulerSnapshot,
+  SchedulerTaskView,
+  WaitingTaskView,
+} from '../../types/schedulerApi.js';
 import {
-  buildFollowUpTask as createFollowUpTask,
-  getNonRetryableTaskResult,
-} from './SchedulerTaskPolicy.js';
+  normalFightDailyLimit,
+  normalFightTaskKey,
+  uniqueNormalFightTasks,
+} from '../../shared/normalFightQuota.js';
+import { Logger } from '../../utils/Logger';
 
-const RESULT_GRADE_ORDER: BattleResultGrade[] = ['D', 'C', 'B', 'A', 'S', 'SS'];
+/** 把后端任务视图转换为 GUI 既有的 SchedulerTask 形状。 */
+export function toSchedulerTask(view: SchedulerTaskView): SchedulerTask {
+  return {
+    id: view.id,
+    logicalId: view.logical_id,
+    name: view.name,
+    type: view.type as SchedulerTaskType,
+    priority: view.priority as TaskPriority,
+    request: view.request as unknown as SchedulerTask['request'],
+    remainingTimes: view.remaining_times,
+    totalTimes: view.total_times,
+    unlimited: view.unlimited,
+    backendTaskId: view.backend_task_id ?? undefined,
+    stopCondition: view.stop_condition
+      ? {
+          loot_count_ge: view.stop_condition.loot_count_ge ?? undefined,
+          ship_count_ge: view.stop_condition.ship_count_ge ?? undefined,
+        }
+      : undefined,
+    maxRetries: view.max_retries,
+    retryCount: view.retry_count,
+    forceRetry: view.force_retry,
+    allowPolling: view.allow_polling,
+    endpointNodes: view.endpoint_nodes ?? undefined,
+    endpointResult: view.endpoint_result ?? undefined,
+    sortKey: view.sort_key ?? undefined,
+  };
+}
 
-// ════════════════════════════════════════
-// Scheduler 实现
-// ════════════════════════════════════════
+function toWaitingTask(view: WaitingTaskView): SchedulerWaitingTask {
+  return {
+    task: toSchedulerTask(view.task),
+    reason: view.reason,
+    readyAt: Math.round(view.ready_at * 1000),
+  };
+}
 
-const DEFAULT_EXPEDITION_INTERVAL_MS = 15 * 60 * 1000; // 15 分钟
-const STOP_CONFIRM_POLL_INTERVAL_MS = 250;
-const STOP_CONFIRM_TIMEOUT_MS = 30_000;
-
-type StopRequestReason = 'manual' | 'condition';
-
-interface WaitingTaskEntry extends SchedulerWaitingTask {
-  timer: ReturnType<typeof setTimeout>;
+/**
+ * 提取后端拒绝原因：ApiResponse 的 error / message，或 FastAPI 错误体的 detail
+ * （HTTPException 为字符串，校验错误为 [{loc, msg}] 列表）。
+ */
+export function describeFailure(response: unknown, fallback = '后端拒绝请求'): string {
+  const body = (response ?? {}) as {
+    error?: unknown;
+    message?: unknown;
+    detail?: unknown;
+  };
+  if (typeof body.error === 'string' && body.error) return body.error;
+  if (typeof body.message === 'string' && body.message) return body.message;
+  if (typeof body.detail === 'string' && body.detail) return body.detail;
+  if (Array.isArray(body.detail)) {
+    const parts = body.detail
+      .map(item => (item && typeof item === 'object' && 'msg' in item ? String(item.msg) : ''))
+      .filter(Boolean);
+    if (parts.length > 0) return parts.join('; ');
+  }
+  return fallback;
 }
 
 export class Scheduler {
-  private api: ApiClient;
   private callbacks: SchedulerCallbacks = {};
-
-  // ── 队列 ──
-  private _taskQueue: TaskQueue;
-  private currentTask: SchedulerTask | null = null;
-  private startingTaskId: string | null = null;
-  private pendingTaskCompletions = new Map<string, WsTaskCompleted>();
-
-  // ── 状态 ──
   private _status: SchedulerStatus = 'not_connected';
+  private _paused = false;
   private systemActive = false;
-  private autoExpedition = true;
-  /** 当前停止请求的来源，避免把停止条件误当作用户暂停。 */
-  private stopRequest: {
-    taskId: string;
-    reason: StopRequestReason;
-  } | null = null;
-  /** 失败重试和轮次间隔中的任务，保留任务身份并允许取消。 */
-  private waitingTasks = new Map<string, WaitingTaskEntry>();
+  private connected = false;
+  private currentTask: SchedulerTask | null = null;
+  private queue: SchedulerTask[] = [];
+  private waiting: SchedulerWaitingTask[] = [];
+  private completelyIdle = false;
+  private quotas: QuotaSnapshot | null = null;
+  /** 入队请求串行发送，保证同一批任务在后端的顺序与调用顺序一致。 */
+  private commandChain: Promise<unknown> = Promise.resolve();
 
-  // ── 远征定时器 & 停止条件 ──
-  private expeditionTimer: ExpeditionTimer;
-  private stopChecker: StopConditionChecker;
-
-  // ── 泡澡修理 ──
-  private repairManager: RepairManager;
-
-  constructor(
-    api: ApiClient,
-    getShipNameAliases:
-      () => Readonly<Record<string, string>> = () => ({}),
-  ) {
-    this.api = api;
-    this._taskQueue = new TaskQueue(getShipNameAliases);
-    this.repairManager = new RepairManager(api);
-    this.stopChecker = new StopConditionChecker(api, (level, message) => this.emitLog(level, message));
-    this.expeditionTimer = new ExpeditionTimer(DEFAULT_EXPEDITION_INTERVAL_MS, {
-      onTick: (sec) => this.callbacks.onExpeditionTimerTick?.(sec),
-      onTrigger: () => this.handleExpeditionTrigger(),
+  constructor(private readonly api: ApiClient) {
+    this.api.setCallbacks({
+      onSchedulerEvent: event => this.handleEvent(event),
+      onWsStatusChange: connected => this.handleConnectionChange(connected),
     });
-    this.setupApiCallbacks();
   }
 
-  // ── 公开 API ──
+  // ── 只读视图 ──
 
   setCallbacks(cb: SchedulerCallbacks): void {
     this.callbacks = cb;
   }
 
-  /** 更新远征检查间隔（分钟），立即重启定时器 */
-  setExpeditionInterval(minutes: number): void {
-    const clamped = Math.max(1, Math.min(120, minutes));
-    // 分钟可为小数，换算成毫秒时取整，避免 15.2 * 60000 得到 911999.99...
-    this.expeditionTimer.setInterval(Math.round(clamped * 60 * 1000));
-  }
-
-  /** 开关自动远征检查；运行中修改时立即启停定时器 */
-  setAutoExpedition(enabled: boolean): void {
-    this.autoExpedition = enabled;
-    if (!enabled) {
-      this.expeditionTimer.stop();
-    } else if (this.systemActive && !this.expeditionTimer.isRunning) {
-      this.expeditionTimer.start();
-    }
-  }
-
   get status(): SchedulerStatus {
     return this._status;
+  }
+
+  /** 手动停止后队列保持暂停，直到再次开始。 */
+  get paused(): boolean {
+    return this._paused;
   }
 
   get currentRunningTask(): SchedulerTask | null {
@@ -139,65 +141,51 @@ export class Scheduler {
   }
 
   get taskQueue(): ReadonlyArray<SchedulerTask> {
-    return this._taskQueue.items;
+    return this.queue;
   }
 
-  /** 当前无运行、排队、重试或修理延迟任务，可接收空闲自动任务。 */
-  get isCompletelyIdle(): boolean {
-    return this.systemActive
-      && this._status === 'idle'
-      && this.currentTask === null
-      && this._taskQueue.length === 0
-      && !this._taskQueue.hasDeferredTasks
-      && this.waitingTasks.size === 0;
-  }
-
-  /** 获取轮次间隔或失败重试中的任务。 */
   get waitingTaskList(): ReadonlyArray<SchedulerWaitingTask> {
-    return [...this.waitingTasks.values()]
-      .sort((left, right) => left.readyAt - right.readyAt)
-      .map(({ task, reason, readyAt }) => ({
-        task,
-        reason,
-        readyAt,
-      }));
+    return this.waiting;
+  }
+
+  /** 当前无运行、排队或等待中的任务（由后端判定）。 */
+  get isCompletelyIdle(): boolean {
+    return this.completelyIdle;
   }
 
   /** 按物理任务 ID 查找运行中、排队中或等待中的任务。 */
   findTask(taskId: string): SchedulerTask | null {
     if (this.currentTask?.id === taskId) return this.currentTask;
-    return this._taskQueue.findTask(taskId)
-      ?? this.waitingTasks.get(taskId)?.task
+    return this.queue.find(task => task.id === taskId)
+      ?? this.waiting.find(item => item.task.id === taskId)?.task
       ?? null;
   }
 
-  /** 执行一次远征检查（系统启动时与远征任务消费时共用） */
-  private async checkExpedition(): Promise<void> {
-    this.emitLog('info', '正在检查远征...');
-    try {
-      await this.api.expeditionCheck();
-      this.emitLog('info', '远征检查完成');
-    } catch {
-      this.emitLog('debug', '远征检查跳过');
-    }
+  /** 自动出征某个计划今日剩余可执行次数（额度由后端按本机日期统计）。 */
+  normalFightRemaining(task: NormalFightTaskConfig): number {
+    const completed = this.quotas?.normal_fight_completed?.[normalFightTaskKey(task)] ?? 0;
+    return Math.max(0, normalFightDailyLimit(task.times) - completed);
   }
 
-  /** 启动系统 (连接模拟器 + 启动游戏) */
+  /** 去重后的自动出征计划今日剩余次数总和。 */
+  normalFightTotalRemaining(tasks: readonly NormalFightTaskConfig[]): number {
+    return uniqueNormalFightTasks(tasks)
+      .reduce((total, task) => total + this.normalFightRemaining(task), 0);
+  }
+
+  // ── 系统生命周期 ──
+
+  /** 启动系统 (连接模拟器 + 启动游戏)，成功后订阅调度器事件。 */
   async start(configPath?: string): Promise<boolean> {
     const resp = await this.api.systemStart(configPath, 300_000);
     if (!resp.success) return false;
-
-    this.systemActive = true;
-    this.stopRequest = null;
-    this.api.connectWebSockets();
-    this.setStatus('idle');
-
-    if (this.autoExpedition) {
-      // 系统启动后立即检查远征，确保远征页面不会阻碍后续任务
-      await this.checkExpedition();
-      this.expeditionTimer.start();
-    }
+    this.attach();
     return true;
+  }
+
+  /** HTTP 超时但后端实际已就绪时，直接订阅事件并拉取快照。 */
+  recoverAfterTimeout(): void {
+    this.attach();
   }
 
   /** 仅检查后端是否可达 (不触发 system start) */
@@ -220,1030 +208,254 @@ export class Scheduler {
     }
   }
 
-  /**
-   * HTTP 超时但后端实际已就绪时的恢复:
-   * 建立 WebSocket、设置状态、启动远征检查。
-   */
-  recoverAfterTimeout(): void {
-    this.systemActive = true;
-    this.stopRequest = null;
-    this.api.connectWebSockets();
-    this.setStatus('idle');
-    if (this.autoExpedition) this.expeditionTimer.start();
-  }
+  // ── 用户意图 ──
 
   /**
-   * 停止系统并释放调度资源。
-   * 当前没有生产调用方，保留为正式生命周期清理接口。
-   */
-  async stop(): Promise<void> {
-    const hadRunningTask = this.currentTask !== null;
-    const canceledLogicalIds = this.collectLogicalIds([
-      ...(this.currentTask ? [this.currentTask] : []),
-      ...this._taskQueue.items,
-      ...this._taskQueue.deferredItems,
-      ...this.waitingTaskList.map(item => item.task),
-    ]);
-    this.systemActive = false;
-    this.stopRequest = null;
-    this.expeditionTimer.stop();
-    this.clearWaitingTasks();
-    this._taskQueue.clear();
-    this.currentTask = null;
-    this.emitLogicalCancellations(
-      canceledLogicalIds,
-      'system_stopped',
-    );
-
-    try {
-      if (hadRunningTask) {
-        try {
-          await this.api.taskStop();
-        } catch (e) {
-          this.emitLog('warn', `停止当前任务失败: ${String(e)}`);
-        }
-      }
-      try {
-        await this.api.systemStop();
-      } catch (e) {
-        this.emitLog('warn', `停止后端系统失败: ${String(e)}`);
-      }
-    } finally {
-      this.api.disconnectWebSockets();
-      this.stopRequest = null;
-      this.setStatus('not_connected');
-      this.notifyQueueChange();
-    }
-  }
-
-  /**
-   * 添加任务到队列。
-   * 当前没有生产调用方传入 bathRepairConfig，保留给泡澡维修后续接入。
+   * 加入一个逻辑任务（不自动开始消费）。单轮拆分、优先级插入等规则由后端执行。
+   * 请求按调用顺序串行发送；失败时记录日志，不抛出。
    */
   addTask(
     name: string,
-    type: SchedulerTaskType,
+    _type: SchedulerTaskType,
     request: TaskRequest,
     priority: TaskPriority = TaskPriority.USER_TASK,
     times: number = 1,
     stopCondition?: StopCondition,
-    bathRepairConfig?: BathRepairConfig,
-    fleetId?: number,
-    fleetPresets?: FleetPreset[],
-    currentPresetIndex?: number,
+    // 以下四个参数保留原有位置以兼容调用方；泡澡轮换从未接入生产调用，后端不支持。
+    _bathRepairConfig?: unknown,
+    _fleetId?: number,
+    _fleetPresets?: unknown,
+    _currentPresetIndex?: number,
     forceRetry?: boolean,
     allowPolling?: boolean,
     endpointNodes?: string[],
     endpointResult?: BattleResultGrade,
     sortKey?: number,
-  ): string {
-    let logicalTimes = times;
-    let singleRoundRequest = request;
-    if (
-      request.type === 'normal_fight'
-      || request.type === 'event_fight'
-      || request.type === 'campaign'
-    ) {
-      logicalTimes = Math.max(times, request.times ?? 1);
-      singleRoundRequest = { ...request, times: 1 };
-    }
-    const id = this._taskQueue.addTask(
+  ): void {
+    const unlimited = !Number.isFinite(times);
+    const body: SchedulerAddTaskRequest = {
       name,
-      type,
-      singleRoundRequest,
+      request: request as SchedulerAddTaskRequest['request'],
       priority,
-      logicalTimes,
-      stopCondition,
-      bathRepairConfig,
-      fleetId,
-      fleetPresets,
-      currentPresetIndex,
-      forceRetry,
-      allowPolling,
-      endpointNodes,
-      endpointResult,
-      sortKey,
-    );
-    this.notifyQueueChange();
-    return id;
+      times: unlimited ? 1 : Math.max(1, Math.trunc(times)),
+      unlimited,
+      stop_condition: stopCondition ?? null,
+      force_retry: forceRetry === true,
+      allow_polling: allowPolling === true,
+      endpoint_nodes: endpointNodes ?? null,
+      endpoint_result: endpointResult ?? null,
+      sort_key: sortKey ?? null,
+    };
+    this.enqueueCommand(`加入任务「${name}」`, () => this.api.schedulerAddTask(body));
   }
 
-  /** 手动开始消费队列 */
+  /** 开始或恢复消费队列（在已排队的入队请求之后发送）。 */
   startConsuming(): void {
-    if (!this.currentTask) this.stopRequest = null;
-    if (this._status === 'idle' && !this.currentTask && this._taskQueue.length > 0) {
-      this.consumeNext();
-    }
+    this.enqueueCommand('开始执行队列', () => this.api.schedulerStart());
   }
 
   /** 移除排队或等待中的任务（不能移除正在运行的任务）。 */
   removeTask(taskId: string): boolean {
-    const removed = this._taskQueue.removeTask(taskId)
-      ?? this.removeWaitingTask(taskId);
-    if (!removed) return false;
-
-    if (!this.hasLogicalTask(removed.logicalId)) {
-      this.callbacks.onLogicalTaskCanceled?.(
-        removed.logicalId,
-        'removed',
-      );
-    }
-    this.notifyQueueChange();
+    const exists = this.queue.some(task => task.id === taskId)
+      || this.waiting.some(item => item.task.id === taskId);
+    if (!exists) return false;
+    this.enqueueCommand('删除任务', () => this.api.schedulerRemoveTask(taskId));
     return true;
   }
 
-  /**
-   * 请求停止当前任务，等待后端 worker 退出后再放回队列。
-   * WebSocket 完成事件和状态轮询任一确认停止即可结束等待。
-   */
+  /** 手动停止当前任务；后端确认 worker 退出后把当前轮放回队列并保持暂停。 */
   async stopRunning(): Promise<void> {
-    Logger.debug(`stopRunning: currentTask=${this.currentTask?.name ?? 'null'} queueLen=${this._taskQueue.length}`, 'scheduler');
-
-    const runningTask = this.currentTask;
-    if (!runningTask) {
-      this._taskQueue.clearDeferredTimer();
-      this.setStatus('idle');
-      this.notifyQueueChange();
-      return;
-    }
-
-    this.stopRequest = {
-      taskId: runningTask.id,
-      reason: 'manual',
-    };
-    this.setStatus('stopping');
-    try {
-      const response = await this.api.taskStop();
-      if (this.currentTask?.id !== runningTask.id) return;
-      if (!response.success) {
-        this.stopRequest = null;
-        this.setStatus('running');
-        throw new Error(response.error || '后端拒绝停止任务');
-      }
-    } catch (error) {
-      if (this.currentTask?.id === runningTask.id) {
-        this.stopRequest = null;
-        this.setStatus('running');
-      }
-      throw error;
-    }
-
-    const deadline = Date.now() + STOP_CONFIRM_TIMEOUT_MS;
-    while (this.currentTask?.id === runningTask.id) {
-      try {
-        const response = await this.api.taskStatus();
-        if (
-          response.success
-          && response.data
-          && response.data.status !== 'running'
-        ) {
-          this.finishManualStop(runningTask);
-          return;
-        }
-      } catch {
-        // WebSocket 仍可能确认结束；轮询错误在超时前继续重试。
-      }
-
-      if (Date.now() >= deadline) {
-        this.stopRequest = null;
-        this.setStatus('running');
-        throw new Error('停止请求已发送，但后端在 30 秒内未确认任务结束');
-      }
-      await new Promise(resolve => {
-        setTimeout(resolve, STOP_CONFIRM_POLL_INTERVAL_MS);
-      });
-    }
-  }
-
-  /** 后端确认退出后，将手动停止的任务恢复为未开始状态。 */
-  private finishManualStop(runningTask: SchedulerTask): void {
-    if (this.currentTask?.id !== runningTask.id) return;
-
-    runningTask.retryCount = 0;
-    runningTask.backendTaskId = undefined;
-    this.currentTask = null;
-    this._taskQueue.insertByPriority(runningTask, !runningTask.allowPolling);
-    this.stopRequest = null;
-
-    this._taskQueue.clearDeferredTimer();
-    this.setStatus('idle');
-    this.notifyQueueChange();
-  }
-
-  /** 停止条件命中后结束父任务，不把当前轮重新放回队列。 */
-  private finishStopCondition(runningTask: SchedulerTask): void {
-    if (this.currentTask?.id !== runningTask.id) return;
-
-    runningTask.backendTaskId = undefined;
-    this.currentTask = null;
-    this.stopRequest = null;
-    this.emitLog(
-      'info',
-      `任务「${runningTask.name}」满足停止条件，逻辑任务已结束`,
+    Logger.debug(
+      `stopRunning: currentTask=${this.currentTask?.name ?? 'null'} queueLen=${this.queue.length}`,
+      'scheduler',
     );
-    this.callbacks.onLogicalTaskCompleted?.(
-      runningTask.logicalId,
-      true,
-      null,
-      false,
-      'stop_condition',
-    );
-    this.setStatus('idle');
-    this.notifyQueueChange();
-    this.consumeNext();
-  }
-
-  /** 处理后端进程 stdout 日志行（用于解析 OCR 数据和触发停止条件） */
-  processBackendLog(message: string): void {
-    const loot = parseUiCount(message, '战利品数量');
-    const ship = parseUiCount(message, '舰船数量');
-    if (loot != null) Logger.debug(`[StopCond] stdout 解析到战利品数量: ${loot}`, 'scheduler');
-    if (ship != null) Logger.debug(`[StopCond] stdout 解析到舰船数量: ${ship}`, 'scheduler');
-    this.stopChecker.updateTracked(loot, ship);
-
-    if ((loot != null || ship != null) && this.currentTask?.stopCondition) {
-      Logger.debug(`[StopCond] 当前任务有停止条件，检查是否满足`, 'scheduler');
-      this.checkAndStopRunningTask(this.currentTask.stopCondition);
+    await this.commandChain;
+    const response = await this.api.schedulerStop();
+    if (!response.success) {
+      throw new Error(describeFailure(response, '后端拒绝停止任务'));
     }
+    if (response.data) this.applySnapshot(response.data);
   }
 
-  /** 清空队列 (不影响当前正在运行的) */
+  /** 清空就绪与等待中的任务（不影响正在运行的任务）。 */
   clearQueue(): void {
-    const canceledLogicalIds = this.collectLogicalIds([
-      ...this._taskQueue.items,
-      ...this._taskQueue.deferredItems,
-      ...this.waitingTaskList.map(item => item.task),
-    ]);
-    this.clearWaitingTasks();
-    this._taskQueue.clear();
-    this.repairManager.clearAll();
-    this.emitLogicalCancellations(
-      canceledLogicalIds,
-      'queue_cleared',
-    );
-    this.notifyQueueChange();
+    this.enqueueCommand('清空队列', () => this.api.schedulerClear());
   }
 
-  /** 移动队列中的任务顺序 */
+  /** 调整就绪队列顺序；本地视图先行更新，随后以后端返回为准。 */
   moveTask(fromIndex: number, toIndex: number): void {
-    this._taskQueue.moveTask(fromIndex, toIndex);
-    this.notifyQueueChange();
-  }
-
-  // ── 内部: 消费循环 ──
-
-  private async consumeNext(): Promise<void> {
-    if (!this.systemActive) return;
-    if (this.currentTask) return; // 还有任务在跑
-    if (this._taskQueue.length === 0) {
-      if (this._taskQueue.hasDeferredTasks) {
-        this._taskQueue.scheduleDeferredRetry(
-          () => this.consumeNext(),
-          (level, msg) => this.emitLog(level, msg),
-          this.repairManager.getBathingShips(),
-        );
-        this.setStatus('idle');
-      } else {
-        this.setStatus('idle');
-      }
-      return;
-    }
-
-    const task = this._taskQueue.shift()!;
-    this.currentTask = task;
-    this.setStatus('running');
-    this.notifyQueueChange();
-
-    Logger.debug(`consumeNext: 「${task.name}」 type=${task.type} remaining=${task.remainingTimes}/${task.totalTimes} req=${jsonCodec.stringify(task.request)}`, 'scheduler');
-
-    // 远征任务: 直接调用远征 API，不走 taskStart 流程
-    if (task.type === 'expedition') {
-      await this.checkExpedition();
-
-      if (!this.systemActive || this.currentTask?.id !== task.id) return;
-      await this.handlePostExpedition();
-
-      if (!this.systemActive || this.currentTask?.id !== task.id) return;
-      this.currentTask = null;
-      this.consumeNext();
-      return;
-    }
-
-    // 发起前预检停止条件
-    if (task.stopCondition) {
-      const preflightMet = await this.stopChecker.preflightCheck(task.stopCondition, task.name);
-      if (!this.systemActive || this.currentTask?.id !== task.id) return;
-      if (preflightMet) {
-        this.emitLog('info', `任务「${task.name}」启动前已满足停止条件，跳过`);
-        this.callbacks.onTaskCompleted?.(task.id, true, null, null);
-        this.callbacks.onLogicalTaskCompleted?.(
-          task.logicalId,
-          true,
-          null,
-          false,
-          'stop_condition',
-        );
-        this.currentTask = null;
-        this.consumeNext();
-        return;
-      }
-    }
-
-    // 泡澡修理编排: 检查 → 送泡澡 → 轮换预设 → 是否 defer
-    if (task.bathRepairConfig?.enabled && task.fleetId) {
-      const repairResult = await this.prepareRepair(task);
-      if (!this.systemActive || this.currentTask?.id !== task.id) return;
-      if (repairResult === 'deferred') return;
-    }
-
-    await this.executeTaskStart(task);
-  }
-
-  // ── 内部: 泡澡修理编排 ──
-
-  /**
-   * 任务执行前的泡澡修理检查与编排。
-   * @returns 'proceed' 表示可以继续执行任务, 'deferred' 表示任务已被延迟。
-   */
-  private async prepareRepair(task: SchedulerTask): Promise<'proceed' | 'deferred'> {
-    const checkResult = await this.repairManager.checkFleetHealth(task.fleetId!, task.bathRepairConfig!);
-    if (checkResult.ready) return 'proceed';
-
-    // 有舰船需要修理 → 送入泡澡
-    if (checkResult.shipsNeedRepair.length > 0) {
-      this.emitLog('info', `任务「${task.name}」: ${checkResult.shipsNeedRepair.join('、')} 需要修理，送入泡澡`);
-      await this.repairManager.sendToBath(checkResult.shipsNeedRepair);
-    }
-
-    // 尝试编队预设轮换
-    const presets = task.fleetPresets;
-    if (presets && presets.length > 1) {
-      const healthyIdx = this.repairManager.findHealthyPreset(presets, task.currentPresetIndex ?? -1);
-      if (healthyIdx >= 0) {
-        this.emitLog('info', `任务「${task.name}」: 轮换至编队预设「${presets[healthyIdx].name}」`);
-        this._taskQueue.switchTaskPreset(task, healthyIdx);
-        this.notifyQueueChange();
-        return 'proceed';
-      }
-      this.emitLog('info', `任务「${task.name}」: 所有编队预设的舰船都在修理中，任务延迟`);
-    } else if (checkResult.shipsInBath.length > 0) {
-      this.emitLog('info', `任务「${task.name}」: ${checkResult.shipsInBath.join('、')} 正在泡澡中，任务延迟`);
-    } else {
-      this.emitLog('info', `任务「${task.name}」: 舰船正在修理，任务延迟`);
-    }
-
-    this.deferCurrentTask(task);
-    return 'deferred';
-  }
-
-  // ── 内部: 任务启动 + 重试 ──
-
-  /** 向后端发起 taskStart，失败时按重试策略处理 */
-  private async executeTaskStart(task: SchedulerTask): Promise<void> {
-    this.startingTaskId = task.id;
-    this.pendingTaskCompletions.clear();
-    try {
-      if (task.request.type === 'expedition') {
-        throw new Error('远征检查不能通过 taskStart 执行');
-      }
-      const resp = await this.api.taskStart(task.request);
-      if (!this.systemActive || this.currentTask?.id !== task.id) return;
-      if (resp.success && resp.data) {
-        task.backendTaskId = resp.data.task_id;
-        const pendingCompletion = this.pendingTaskCompletions.get(task.backendTaskId);
-        this.pendingTaskCompletions.clear();
-        if (pendingCompletion) this.handleTaskCompletedMessage(pendingCompletion);
-      } else {
-        const reason = resp.error ?? '任务启动失败';
-        this.currentTask = null;
-        if (this.scheduleRetry(task, reason)) return;
-        this.emitLog(
-          'error',
-          `任务「${task.name}」启动失败，重试已耗尽：${reason}`,
-        );
-        this.callbacks.onTaskCompleted?.(task.id, false, null, reason);
-        this.callbacks.onLogicalTaskCompleted?.(
-          task.logicalId,
-          false,
-          reason,
-          false,
-          'failed',
-        );
-        this.consumeNext();
-      }
-    } catch (e) {
-      if (!this.systemActive || this.currentTask?.id !== task.id) return;
-      const reason = String(e);
-      this.currentTask = null;
-      if (this.scheduleRetry(task, reason)) return;
-      this.emitLog(
-        'error',
-        `任务「${task.name}」启动异常，重试已耗尽：${reason}`,
-      );
-      this.callbacks.onTaskCompleted?.(task.id, false, null, reason);
-      this.callbacks.onLogicalTaskCompleted?.(
-        task.logicalId,
-        false,
-        reason,
-        false,
-        'failed',
-      );
-      this.consumeNext();
-    } finally {
-      if (this.startingTaskId === task.id) {
-        this.startingTaskId = null;
-        this.pendingTaskCompletions.clear();
-      }
-    }
-  }
-
-  /**
-   * 通用重试: 若未超过上限，5s 后重新入队并消费。
-   * @returns true 表示已安排重试，调用方应 return；false 表示重试耗尽。
-   */
-  private scheduleRetry(task: SchedulerTask, reason: string): boolean {
-    if (!this.systemActive) return false;
-    if (task.retryCount >= task.maxRetries) return false;
-    task.retryCount++;
-    const retryHint = task.forceRetry ? '，强制重试' : '';
-    this.emitLog('warn', `任务「${task.name}」${reason}，${task.retryCount}/${task.maxRetries} 次重试${retryHint} (5s 后)`);
-    this.scheduleWaitingTask(
-      task,
-      5000,
-      'retry',
-      !!task.forceRetry || !task.allowPolling,
-    );
-    return true;
-  }
-
-  // ── 内部: 任务完成 & 后触发 ──
-
-  private handleTaskCompletedMessage(msg: WsTaskCompleted): void {
-    const current = this.currentTask;
-    if (current?.backendTaskId === msg.task_id) {
-      void this.handleTaskFinished(msg.task_id, msg.success, msg.result, msg.error);
-      return;
-    }
-    if (current && this.startingTaskId === current.id) {
-      this.pendingTaskCompletions.set(msg.task_id, msg);
-    }
-  }
-
-  /** 任务完成后的后触发处理 */
-  private async handleTaskFinished(
-    taskId: string,
-    success: boolean,
-    result?: TaskResult | null,
-    error?: string | null,
-  ): Promise<void> {
-    if (!this.systemActive) return;
-    const finished = this.currentTask;
-    if (!finished || finished.backendTaskId !== taskId) return;
-
-    const stopReason = this.stopRequest?.taskId === finished.id
-      ? this.stopRequest.reason
-      : null;
-
-    // 用户主动停止后保留原任务；停止条件命中则结束整个逻辑任务。
-    if (stopReason === 'manual') {
-      Logger.debug(`handleTaskFinished: confirmed manual stop for 「${finished.name}」`, 'scheduler');
-      this.finishManualStop(finished);
-      return;
-    }
-    if (stopReason === 'condition') {
-      this.finishStopCondition(finished);
-      return;
-    }
-
-    // 执行失败 → 尝试重试
-    if (!success) {
-      this.callbacks.onTaskCompleted?.(finished.id, false, result, error);
-      this.currentTask = null;
-      const terminalResult = getNonRetryableTaskResult(finished, result);
-      if (terminalResult) {
-        this.emitLog(
-          'warn',
-          `任务「${finished.name}」返回不可重试结果：${terminalResult}，逻辑任务已结束`,
-        );
-        this.callbacks.onLogicalTaskCompleted?.(
-          finished.logicalId,
-          false,
-          error,
-          false,
-          'terminal',
-        );
-        this.consumeNext();
-        return;
-      }
-      const reason = error ? `执行失败：${error}` : '执行失败';
-      if (this.scheduleRetry(finished, reason)) return;
-      this.emitLog(
-        'error',
-        `任务「${finished.name}」执行失败，重试已耗尽${error ? `：${error}` : ''}`,
-      );
-      // 重试耗尽时，将失败轮计入次数并继续剩余轮次
-      const nextRemaining = finished.unlimited
-        ? 1
-        : finished.remainingTimes - 1;
-      if (nextRemaining > 0) {
-        const followUp = this.buildFollowUpTask(finished, nextRemaining);
-        this._taskQueue.insertByPriority(followUp, !finished.allowPolling);
-      } else {
-        this.callbacks.onLogicalTaskCompleted?.(
-          finished.logicalId,
-          false,
-          error,
-          false,
-          'failed',
-        );
-      }
-      this.consumeNext();
-      return;
-    }
-
-    const shouldCountRound = this.shouldCountAsCompletedRound(finished, result);
-    if (!shouldCountRound) {
-      const endpoints = this.getEndpointNodes(finished);
-      if (endpoints.length > 0) {
-        const resultHint = finished.endpointResult
-          ? `或终点战果未达到 ${finished.endpointResult}`
-          : '';
-        this.emitLog(
-          'info',
-          `任务「${finished.name}」未到达终点节点 ${endpoints.join('/')}${resultHint}，本轮不计入次数`,
-        );
-      }
-    }
-
-    this.callbacks.onTaskCompleted?.(finished.id, true, result, error);
-
-    const nextRemainingTimes = finished.unlimited
-      ? 1
-      : shouldCountRound
-        ? finished.remainingTimes - 1
-        : finished.remainingTimes;
-
-    // 后触发: 若还有剩余次数，追加一个新任务回队列。
-    // 注意: 未达到终点节点时，本轮不计数，remainingTimes 不减少。
-    if (nextRemainingTimes > 0) {
-      if (finished.stopCondition) {
-        const shouldStop = await this.stopChecker.checkCondition(finished.stopCondition, finished.name);
-        if (!this.systemActive || this.currentTask?.id !== finished.id) return;
-        if (shouldStop) {
-          this.emitLog('info', `任务「${finished.name}」满足停止条件，不再继续`);
-          this.currentTask = null;
-          this.callbacks.onLogicalTaskCompleted?.(
-            finished.logicalId,
-            true,
-            null,
-            false,
-            'stop_condition',
-          );
-          this.consumeNext();
-          return;
-        }
-      }
-
-      const followUp: SchedulerTask = this.buildFollowUpTask(finished, nextRemainingTimes);
-      Logger.debug(`followUp: 「${finished.name}」 remaining=${followUp.remainingTimes}/${followUp.totalTimes}`, 'scheduler');
-      const gapSeconds = 'gap' in finished.request
-        ? Math.max(0, Number(finished.request.gap) || 0)
-        : 0;
-      if (shouldCountRound && gapSeconds > 0) {
-        this.scheduleFollowUpAfterGap(followUp, gapSeconds);
-      } else {
-        this._taskQueue.insertByPriority(followUp, !finished.allowPolling);
-      }
-    } else {
-      this.callbacks.onLogicalTaskCompleted?.(
-        finished.logicalId,
-        true,
-        null,
-        shouldCountRound,
-        'completed',
-      );
-    }
-
-    this.currentTask = null;
-    this.consumeNext();
-  }
-
-  private buildFollowUpTask(finished: SchedulerTask, remainingTimes: number): SchedulerTask {
-    return createFollowUpTask(
-      finished,
-      remainingTimes,
-      generateTaskId(),
-    );
-  }
-
-  /** 按方案 gap 等待后再把下一轮放回队列。 */
-  private scheduleFollowUpAfterGap(
-    task: SchedulerTask,
-    gapSeconds: number,
-  ): void {
-    this.emitLog(
-      'info',
-      `任务「${task.name}」将在 ${gapSeconds} 秒后开始下一轮`,
-    );
-    this.scheduleWaitingTask(
-      task,
-      gapSeconds * 1000,
-      'gap',
-      !task.allowPolling,
-    );
-  }
-
-  /** 将任务保存为可见、可取消的等待项，时间到后再回到就绪队列。 */
-  private scheduleWaitingTask(
-    task: SchedulerTask,
-    delayMs: number,
-    reason: SchedulerWaitingTask['reason'],
-    beforeSamePriority: boolean,
-  ): void {
-    this.removeWaitingTask(task.id);
-    const readyAt = Date.now() + delayMs;
-    const timer = setTimeout(() => {
-      const entry = this.waitingTasks.get(task.id);
-      if (!entry || entry.timer !== timer) return;
-      this.waitingTasks.delete(task.id);
-      if (!this.systemActive) return;
-      this._taskQueue.insertByPriority(task, beforeSamePriority);
-      this.notifyQueueChange();
-      this.consumeNext();
-    }, delayMs);
-    this.waitingTasks.set(task.id, {
-      task,
-      reason,
-      readyAt,
-      timer,
-    });
-    if (!this.currentTask) this.setStatus('idle');
-    this.notifyQueueChange();
-  }
-
-  /** 移除一个等待项并取消其定时器。 */
-  private removeWaitingTask(taskId: string): SchedulerTask | null {
-    const entry = this.waitingTasks.get(taskId);
-    if (!entry) return null;
-    clearTimeout(entry.timer);
-    this.waitingTasks.delete(taskId);
-    return entry.task;
-  }
-
-  /** 取消全部轮次间隔和失败重试定时器。 */
-  private clearWaitingTasks(): void {
-    for (const entry of this.waitingTasks.values()) {
-      clearTimeout(entry.timer);
-    }
-    this.waitingTasks.clear();
-  }
-
-  /**
-   * 获取本轮认定完成的终点节点列表。
-   * 优先使用 task.endpointNodes（用户在 plan 中显式配置），
-   * 回退到 selected_nodes 的最后一个节点。
-   */
-  private getEndpointNodes(task: SchedulerTask): string[] {
-    if (task.endpointNodes && task.endpointNodes.length > 0) {
-      return task.endpointNodes.map(n => n.trim().toUpperCase());
-    }
-    // 回退：取 selected_nodes 最后一个
-    if (task.type !== 'normal_fight' && task.type !== 'event_fight') return [];
-    if (task.request.type !== 'normal_fight' && task.request.type !== 'event_fight') return [];
-    const selectedNodes = task.request.plan?.selected_nodes;
-    if (!selectedNodes || selectedNodes.length === 0) return [];
-    const last = selectedNodes[selectedNodes.length - 1];
-    if (typeof last !== 'string' || !last.trim()) return [];
-    return [last.trim().toUpperCase()];
-  }
-
-  private shouldCountAsCompletedRound(task: SchedulerTask, result?: TaskResult | null): boolean {
-    const endpoints = this.getEndpointNodes(task);
-    if (endpoints.length === 0) return true;
-
-    const details = result?.details;
-    if (!details || details.length === 0) return !task.endpointResult;
-
-    if (task.endpointResult) {
-      return details.some((round) => this.roundMeetsEndpointResult(
-        round,
-        endpoints,
-        task.endpointResult!,
-      ));
-    }
-
-    // 失败轮次保持原有行为（计入次数），避免在异常场景下无限重跑。
-    if (details.some((round) => !round.success)) return true;
-
-    return details.some((round) => {
-      if (!Array.isArray(round.nodes)) return false;
-      return round.nodes.some((node) => {
-        const normalized = String(node).trim().toUpperCase();
-        return endpoints.includes(normalized);
-      });
-    });
-  }
-
-  /** 检查指定终点的战果是否达到用户要求。 */
-  private roundMeetsEndpointResult(
-    round: RoundResult,
-    endpoints: string[],
-    requiredResult: BattleResultGrade,
-  ): boolean {
-    const endpointFightEvents = (round.events ?? []).filter((event) => {
-      const node = String(event.node ?? '').trim().toUpperCase();
-      return (
-        (event.type === 'RESULT' || event.type === 'FIGHT_RESULT')
-        && endpoints.includes(node)
-      );
-    });
-
-    if (endpointFightEvents.length > 0) {
-      return endpointFightEvents.some((event) => this.resultMeetsRequirement(
-        event.result,
-        requiredResult,
-      ));
-    }
-
-    // 兼容不返回 events 的旧后端：仅当最后经过的节点是终点时使用 round.grade。
-    const lastNode = round.nodes?.[round.nodes.length - 1];
-    if (!lastNode || !endpoints.includes(String(lastNode).trim().toUpperCase())) {
-      return false;
-    }
-    return this.resultMeetsRequirement(round.grade, requiredResult);
-  }
-
-  private resultMeetsRequirement(
-    actual: unknown,
-    required: BattleResultGrade,
-  ): boolean {
-    if (typeof actual !== 'string') return false;
-    const actualIndex = RESULT_GRADE_ORDER.indexOf(
-      actual.trim().toUpperCase() as BattleResultGrade,
-    );
-    const requiredIndex = RESULT_GRADE_ORDER.indexOf(required);
-    return actualIndex >= requiredIndex;
-  }
-
-  /** 任务执行中实时检查停止条件，满足则立即发送 taskStop */
-  private checkAndStopRunningTask(cond: StopCondition): void {
-    const runningTask = this.currentTask;
-    if (!runningTask || this.stopRequest) return;
-    if (!this.stopChecker.checkRunning(cond)) return;
-
-    this.stopRequest = {
-      taskId: runningTask.id,
-      reason: 'condition',
-    };
-    this.setStatus('stopping');
-    void this.stopForCondition(runningTask);
-  }
-
-  /** 请求停止满足条件的当前轮，并等待后端确认退出。 */
-  private async stopForCondition(runningTask: SchedulerTask): Promise<void> {
-    try {
-      const response = await this.api.taskStop();
-      if (
-        this.currentTask?.id !== runningTask.id
-        || this.stopRequest?.reason !== 'condition'
-      ) {
-        return;
-      }
-      if (!response.success) {
-        throw new Error(response.error || '后端拒绝停止任务');
-      }
-    } catch (error) {
-      if (this.currentTask?.id === runningTask.id) {
-        this.stopRequest = null;
-        this.setStatus('running');
-        this.emitLog(
-          'warn',
-          `任务「${runningTask.name}」停止条件已满足，但停止失败: ${String(error)}`,
-        );
-      }
-      return;
-    }
-
-    const deadline = Date.now() + STOP_CONFIRM_TIMEOUT_MS;
-    while (
-      this.currentTask?.id === runningTask.id
-      && this.stopRequest?.reason === 'condition'
-    ) {
-      try {
-        const response = await this.api.taskStatus();
-        if (
-          response.success
-          && response.data
-          && response.data.status !== 'running'
-        ) {
-          this.finishStopCondition(runningTask);
-          return;
-        }
-      } catch {
-        // WebSocket 仍可能确认结束；轮询错误在超时前继续重试。
-      }
-
-      if (Date.now() >= deadline) {
-        this.stopRequest = null;
-        this.setStatus('running');
-        this.emitLog(
-          'warn',
-          `任务「${runningTask.name}」停止条件已满足，但后端未确认停止`,
-        );
-        return;
-      }
-      await new Promise(resolve => {
-        setTimeout(resolve, STOP_CONFIRM_POLL_INTERVAL_MS);
-      });
-    }
-  }
-
-  // ── 泡澡延迟 ──
-
-  /** 延迟当前任务（因修理阻塞） */
-  private deferCurrentTask(task: SchedulerTask): void {
-    this.currentTask = null;
-    this._taskQueue.deferTask(task);
-    this.notifyQueueChange();
-    if (this._taskQueue.length > 0) {
-      this.consumeNext();
-    } else {
-      this._taskQueue.scheduleDeferredRetry(
-        () => this.consumeNext(),
-        (level, msg) => this.emitLog(level, msg),
-        this.repairManager.getBathingShips(),
-      );
-      this.setStatus('idle');
-    }
-  }
-
-  // ── 内部: 远征后处理 ──
-
-  /**
-   * 远征检查完成后的附加操作:
-   * 1. 自动领取任务奖励
-   * 2. 智能浴室维修（仅在无战斗任务时执行）
-   */
-  private async handlePostExpedition(): Promise<void> {
-    try {
-      const rewardResp = await this.api.rewardCollect();
-      if (rewardResp.success) {
-        this.emitLog('info', '任务奖励已自动领取');
-      }
-    } catch {
-      this.emitLog('debug', '任务奖励领取跳过');
-    }
-
-    const hasCombatTask = this._taskQueue.items.some(t =>
-      t.type === 'normal_fight' || t.type === 'event_fight'
-        || t.type === 'campaign' || t.type === 'exercise' || t.type === 'decisive',
-    );
-    const currentIsCombat = this.currentTask
-      && (this.currentTask.type === 'normal_fight' || this.currentTask.type === 'event_fight'
-        || this.currentTask.type === 'campaign' || this.currentTask.type === 'exercise'
-        || this.currentTask.type === 'decisive');
-    if (hasCombatTask || currentIsCombat) return;
-
-    try {
-      const resp = await this.api.gameContext();
-      if (!resp.success || !resp.data?.fleets) return;
-
-      const shipsNeedRepair: string[] = [];
-      for (const fleet of resp.data.fleets) {
-        for (const ship of fleet.ships) {
-          if (!ship || !ship.name) continue;
-          if (ship.health < ship.max_health && ship.max_health > 0) {
-            const key = toBackendName(ship.name);
-            if (!this.repairManager.getBathingShips().has(key)) {
-              shipsNeedRepair.push(ship.name);
-            }
-          }
-        }
-      }
-
-      if (shipsNeedRepair.length > 0) {
-        this.emitLog('info', `远征后自动送修: ${shipsNeedRepair.join('、')}`);
-        await this.repairManager.sendToBath(shipsNeedRepair);
-      }
-    } catch {
-      this.emitLog('debug', '远征后自动维修检查跳过');
-    }
-  }
-
-  // ── 内部: 远征触发 ──
-
-  /** 远征定时器回调 — 排到队首，等待当前单轮完整结束后执行。 */
-  private handleExpeditionTrigger(): void {
-    if (!this.systemActive || !this.autoExpedition) return;
-    if (this.currentTask?.type === 'expedition') return;
-    if (this._taskQueue.hasType('expedition')) return;
-
-    const id = generateTaskId();
-    const task: SchedulerTask = {
-      id,
-      logicalId: id,
-      name: '远征检查',
-      type: 'expedition',
-      priority: TaskPriority.EXPEDITION,
-      request: { type: 'expedition' },
-      remainingTimes: 1,
-      totalTimes: 1,
-      maxRetries: 1,
-      retryCount: 0,
-    };
-    this._taskQueue.insertByPriority(task);
-    this.notifyQueueChange();
-    Logger.debug('远征定时器触发，已插入远征任务到队列', 'scheduler');
-
-    if (!this.currentTask && this._status === 'idle') {
-      this.consumeNext();
-    }
-  }
-
-  // ── 内部: WebSocket 回调绑定 ──
-
-  private setupApiCallbacks(): void {
-    this.api.setCallbacks({
-      onLog: (msg) => {
-        // Stop-condition counters are owned by processBackendLog (stdout).
-        // The WebSocket carries the same backend lines and must not count them again.
-        this.callbacks.onLog?.(msg);
-      },
-
-      onTaskUpdate: (msg) => {
-        if (!this.currentTask) return;
-        this.callbacks.onProgressUpdate?.(
-          this.currentTask.id,
-          msg.progress ?? { current: 0, total: 0, node: null },
-        );
-      },
-
-      onTaskCompleted: (msg) => {
-        this.handleTaskCompletedMessage(msg);
-      },
-
-      onWsStatusChange: (connected) => {
-        this.callbacks.onConnectionChange?.(connected);
-        if (!connected && this._status !== 'not_connected') {
-          // WebSocket 断开但系统可能还在运行，不改状态
-        }
-      },
-    });
-  }
-
-  // ── 内部: 状态管理 ──
-
-  private setStatus(s: SchedulerStatus): void {
-    if (this._status === s) return;
-    this._status = s;
-    this.callbacks.onStatusChange?.(s);
-  }
-
-  /** 通过回调发送前端侧日志 */
-  private emitLog(level: string, message: string): void {
-    this.callbacks.onLog?.({
-      type: 'log',
-      timestamp: new Date().toISOString(),
-      level,
-      channel: 'scheduler',
-      message,
-    });
-  }
-
-  /** 判断同一父任务是否仍有运行、排队、延迟或等待中的物理任务。 */
-  private hasLogicalTask(logicalId: string): boolean {
-    if (this.currentTask?.logicalId === logicalId) return true;
-    if (this._taskQueue.items.some(task => task.logicalId === logicalId)) {
-      return true;
-    }
     if (
-      this._taskQueue.deferredItems.some(
-        task => task.logicalId === logicalId,
-      )
-    ) {
-      return true;
-    }
-    return [...this.waitingTasks.values()].some(
-      entry => entry.task.logicalId === logicalId,
-    );
-  }
-
-  private collectLogicalIds(
-    tasks: ReadonlyArray<SchedulerTask>,
-  ): Set<string> {
-    return new Set(tasks.map(task => task.logicalId));
-  }
-
-  private emitLogicalCancellations(
-    logicalIds: ReadonlySet<string>,
-    reason: LogicalTaskCancelReason,
-  ): void {
-    for (const logicalId of logicalIds) {
-      this.callbacks.onLogicalTaskCanceled?.(logicalId, reason);
-    }
+      fromIndex < 0 || toIndex < 0
+      || fromIndex >= this.queue.length || toIndex >= this.queue.length
+    ) return;
+    const [moved] = this.queue.splice(fromIndex, 1);
+    this.queue.splice(toIndex, 0, moved);
+    this.notifyQueueChange();
+    this.enqueueCommand('调整队列顺序', async () => {
+      const response = await this.api.schedulerMoveTask(fromIndex, toIndex);
+      if (response.success && response.data) this.applySnapshot(response.data);
+      return response;
+    });
   }
 
   notifyQueueChange(): void {
-    this.callbacks.onQueueChange?.(this._taskQueue.items);
+    this.callbacks.onQueueChange?.(this.queue);
+  }
+
+  /**
+   * 后端可达后立即订阅事件并拉取快照（不依赖模拟器连接），
+   * 使系统启动前加入的任务也能显示在队列中。可重复调用。
+   */
+  connect(): void {
+    this.api.connectWebSockets();
+    void this.refreshSnapshot();
+  }
+
+  // ── 内部 ──
+
+  private attach(): void {
+    this.systemActive = true;
+    this.connect();
+  }
+
+  private async refreshSnapshot(): Promise<void> {
+    try {
+      const response = await this.api.schedulerSnapshot();
+      if (response.success && response.data) this.applySnapshot(response.data);
+    } catch (error) {
+      Logger.debug(`读取调度器快照失败: ${String(error)}`, 'scheduler');
+    }
+  }
+
+  private enqueueCommand(
+    label: string,
+    command: () => Promise<{ success: boolean; error?: string | null; message?: string | null }>,
+  ): void {
+    this.commandChain = this.commandChain
+      .then(async () => {
+        const response = await command();
+        if (!response.success) {
+          this.emitLog('warn', `${label}失败: ${describeFailure(response)}`);
+        }
+      })
+      .catch(error => {
+        this.emitLog('warn', `${label}失败: ${error instanceof Error ? error.message : String(error)}`);
+      });
+  }
+
+  private emitLog(level: 'info' | 'warn' | 'error' | 'debug', message: string): void {
+    this.callbacks.onLog?.({
+      type: 'log',
+      timestamp: new Date().toISOString(),
+      level: level.toUpperCase() as 'INFO' | 'WARN' | 'ERROR' | 'DEBUG',
+      channel: 'scheduler',
+      message,
+    } as Parameters<NonNullable<SchedulerCallbacks['onLog']>>[0]);
+  }
+
+  private handleConnectionChange(connected: boolean): void {
+    this.connected = connected;
+    this.callbacks.onConnectionChange?.(connected);
+    if (!connected) this.setStatus('not_connected');
+  }
+
+  private setStatus(status: SchedulerStatus): void {
+    if (this._status === status) return;
+    this._status = status;
+    this.callbacks.onStatusChange?.(status);
+  }
+
+  private applySnapshot(snapshot: SchedulerSnapshot): void {
+    this.systemActive = snapshot.system_active;
+    this._paused = snapshot.paused;
+    this.currentTask = snapshot.current_task ? toSchedulerTask(snapshot.current_task) : null;
+    this.queue = (snapshot.queue ?? []).map(toSchedulerTask);
+    this.waiting = (snapshot.waiting ?? []).map(toWaitingTask);
+    this.completelyIdle = snapshot.completely_idle;
+    this.quotas = snapshot.quotas;
+    this.setStatus(this.connected || this.systemActive ? snapshot.status : 'not_connected');
+    if (snapshot.progress && this.currentTask) {
+      this.callbacks.onProgressUpdate?.(this.currentTask.id, {
+        current: snapshot.progress.current ?? 0,
+        total: snapshot.progress.total ?? 0,
+        node: snapshot.progress.node ?? null,
+      });
+    }
+    if (snapshot.expedition_remaining_seconds != null) {
+      this.callbacks.onExpeditionTimerTick?.(snapshot.expedition_remaining_seconds);
+    }
+    this.callbacks.onQuotaChange?.();
+    this.notifyQueueChange();
+  }
+
+  private handleEvent(event: SchedulerEvent): void {
+    switch (event.type) {
+      case 'snapshot':
+        this.applySnapshot(event.snapshot);
+        return;
+      case 'status_change':
+        this._paused = event.paused ?? false;
+        this.setStatus(event.status);
+        return;
+      case 'progress_update':
+        this.callbacks.onProgressUpdate?.(event.task_id, {
+          current: event.progress.current ?? 0,
+          total: event.progress.total ?? 0,
+          node: event.progress.node ?? null,
+        });
+        return;
+      case 'task_completed':
+        this.callbacks.onTaskCompleted?.(
+          event.task_id,
+          event.success,
+          (event.result ?? null) as Parameters<NonNullable<SchedulerCallbacks['onTaskCompleted']>>[2],
+          event.error ?? null,
+        );
+        return;
+      case 'logical_task_completed':
+        this.callbacks.onLogicalTaskCompleted?.(
+          event.logical_id,
+          event.success,
+          event.error ?? null,
+          event.counted_round ?? false,
+          event.reason,
+        );
+        return;
+      case 'logical_task_canceled':
+        this.callbacks.onLogicalTaskCanceled?.(event.logical_id, event.reason);
+        return;
+      case 'queue_change':
+        this.currentTask = event.current_task ? toSchedulerTask(event.current_task) : null;
+        this.queue = (event.queue ?? []).map(toSchedulerTask);
+        this.waiting = (event.waiting ?? []).map(toWaitingTask);
+        this.completelyIdle = this.currentTask === null
+          && this.queue.length === 0
+          && this.waiting.length === 0
+          && this._status === 'idle'
+          && this.systemActive;
+        this.notifyQueueChange();
+        return;
+      case 'expedition_timer_tick':
+        this.callbacks.onExpeditionTimerTick?.(event.remaining_seconds);
+        return;
+      case 'quota_change':
+        this.quotas = event.quotas;
+        this.callbacks.onQuotaChange?.();
+        return;
+      case 'log':
+        // 后端其他日志已经通过进程 stdout 进入日志面板，这里只转发调度器自身的日志。
+        if (event.channel === 'scheduler') {
+          this.callbacks.onLog?.({
+            type: 'log',
+            timestamp: event.timestamp,
+            level: event.level,
+            channel: event.channel,
+            message: event.message,
+          } as Parameters<NonNullable<SchedulerCallbacks['onLog']>>[0]);
+        }
+        return;
+      default:
+        return;
+    }
   }
 }

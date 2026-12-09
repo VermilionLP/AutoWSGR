@@ -25,7 +25,7 @@ Controller 不负责：
 - `MainView`、`ConfigView`、方案与任务组 View。
 - `PlanController`、`FleetPlannerController`、`DecisivePlanController`。
 - `TaskGroupController`、`TemplateController`、`StartupController`。
-- `Scheduler`、`CronScheduler`、`SchedulerBinder` 及每日额度对象。
+- `Scheduler`（后端调度器客户端）、`AutomationSync`、`SchedulerBinder`。
 
 业务子 Controller 不能反向获取整个 `AppController`。所需能力通过
 `src/controller/contracts.ts` 或功能目录内的最小 Host 接口注入。
@@ -63,9 +63,10 @@ src/controller/
 | `StartupController` 的 Host 方法 | 同步路径、配置、模型和后端状态 |
 | `ConfigController.ts` | 配置候选值、事务提交和调度同步 |
 | `SettingsController.ts` | Python/CUDA/ADB、资料库、更新和主题操作 |
-| `SchedulerBinder.ts` | 连接 Scheduler、Cron、日志和主页状态 |
+| `SchedulerBinder.ts` | 连接调度事件、日志和主页状态 |
+| `AutomationSync.ts` | 把自动化设置同步到后端调度器 |
 | `SchedulerRuntimeTracker.ts` | 从日志派生进度、掉落和运行状态 |
-| `ScheduledTaskLoader.ts` | 把自动化配置转换为 SchedulerTask |
+| `ScheduledTaskLoader.ts` | 把自动化计划构建为后端预构建任务 |
 | `AutomaticDecisiveTask.ts` | 用户决战计划与系统预设两种来源 |
 | `CurrentFleetController.ts` | 当前任务舰队的 ViewObject |
 | `NavigationController.ts` | 页面和标签导航能力 |

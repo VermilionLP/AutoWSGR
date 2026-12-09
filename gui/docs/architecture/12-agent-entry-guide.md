@@ -45,8 +45,8 @@ rg -n "目标类名|目标方法|界面文案" src electron scripts
 | 页面导航 | `NavigationController.ts`、对应 View | HTML partial、`AppController` 装配 |
 | 设置字段 | `ConfigModel.ts`、`ConfigController.ts` | Config View、IPC 类型、GuiConfigurationService |
 | 配置持久化 | `GuiSettingsCommitService.ts` | Store、ConfigurationIpc、preload |
-| 自动任务 | `CronScheduler.ts`、`SchedulerBinder.ts` | ScheduledTaskLoader、额度 Model、配置 |
-| 队列/重试/次数 | `Scheduler.ts` | TaskQueue、SchedulerTaskPolicy、scheduler types |
+| 自动任务 | `AutomationSync.ts`、`ScheduledTaskLoader.ts` | 后端 `autowsgr/scheduler/service`、配置 |
+| 队列/重试/次数 | 后端 `autowsgr/scheduler/service` | GUI `Scheduler.ts` 客户端、scheduler types |
 | 作战方案 YAML | `PlanModel.ts` | CombatPlanCodec、Controller rendering |
 | 方案管理 | `PlanManagementController.ts` | Main PlanManagementService、Repository |
 | 编队规则 | `src/model/fleet/` | FleetPlannerController、fleetEditor types |
@@ -141,7 +141,7 @@ git diff -- <affected paths>
 | Controller/View 边界 | `npm run test:architecture-boundaries` |
 | HTML/DOM ID | `npm run test:renderer-contract` |
 | 设置页 | `npm run test:settings` |
-| Scheduler/Cron/额度 | `npm run test:scheduler-domain` |
+| Scheduler 客户端/自动化同步 | `npm run test:scheduler-domain`；调度规则见后端 pytest |
 | Fleet/舰种/候选 | `npm run test:fleet-domain`、`npm run check:fleet-types` |
 | Main Service | `npm run test:main-services` |
 | preload/IPC | `npm run test:main-ipc` |

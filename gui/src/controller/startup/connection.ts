@@ -9,6 +9,8 @@ import { Logger } from '../../utils/Logger';
 export function waitForBackendAndConnect(host: StartupHost, retries = 30): void {
   host.scheduler.ping().then((alive) => {
     if (alive) {
+      // 先订阅调度器事件，模拟器未连接时队列也能正常显示和编辑。
+      host.scheduler.connect();
       Logger.info('后端服务就绪，正在连接模拟器…');
       void startSystem(host);
     } else if (retries > 0) {
@@ -33,17 +35,12 @@ export async function startSystem(host: StartupHost): Promise<boolean> {
     ? `${host.configDir.replace(/\\/g, '/')}/usersettings.yaml`
     : undefined;
 
-  const automation = host.configModel.current.daily_automation;
-  const guiAutomation = host.configModel.currentGuiAutomation;
-  host.scheduler.setAutoExpedition(automation.auto_expedition);
-  host.scheduler.setExpeditionInterval(guiAutomation.expeditionInterval);
-
   try {
     const ok = await host.scheduler.start(configPath);
     if (ok) {
       Logger.info('系统启动成功 ✓');
-      host.cronScheduler.start();
-      Logger.info('定时调度器已启动');
+      host.automationSync.start();
+      Logger.info('后端调度器已就绪，自动化设置已同步');
       host.startHeartbeat();
     } else {
       Logger.error('系统启动失败 (模拟器连接/游戏启动异常)');
@@ -58,8 +55,8 @@ export async function startSystem(host: StartupHost): Promise<boolean> {
       if (ready) {
         Logger.info('后端已就绪，正在恢复连接…');
         host.scheduler.recoverAfterTimeout();
-        host.cronScheduler.start();
-        Logger.info('定时调度器已启动');
+        host.automationSync.start();
+        Logger.info('后端调度器已就绪，自动化设置已同步');
         host.startHeartbeat();
       } else {
         Logger.error('系统启动超时且模拟器仍未连接');

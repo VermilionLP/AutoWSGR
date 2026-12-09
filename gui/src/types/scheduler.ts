@@ -141,4 +141,6 @@ export interface SchedulerCallbacks {
   onConnectionChange?: (connected: boolean) => void;
   /** 远征倒计时更新 (秒) */
   onExpeditionTimerTick?: (remainingSeconds: number) => void;
+  /** 后端每日额度变化（用于刷新自动出征剩余次数显示） */
+  onQuotaChange?: () => void;
 }

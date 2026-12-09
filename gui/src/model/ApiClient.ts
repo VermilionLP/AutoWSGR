@@ -30,11 +30,16 @@ import type {
   IntensifySnapshotPreviewData,
   IntensifySnapshotPreviewRequest,
   IntensifySnapshotSessionData,
-  WsMessage,
-  WsLogMessage,
-  WsTaskUpdate,
-  WsTaskCompleted,
 } from '../types/api.js';
+import type {
+  AutomationConfig,
+  AutomationConfigRequest,
+  SchedulerAddTaskRequest,
+  SchedulerAddTaskResponse,
+  SchedulerClearResponse,
+  SchedulerEvent,
+  SchedulerSnapshot,
+} from '../types/schedulerApi.js';
 
 // ════════════════════════════════════════
 // ApiClient 实现
@@ -42,11 +47,10 @@ import type {
 
 export class ApiClient {
   private baseUrl: string;
-  private wsLog: WebSocket | null = null;
-  private wsTask: WebSocket | null = null;
+  private wsEvents: WebSocket | null = null;
   private shouldReconnectWebSockets = false;
   private callbacks: ApiClientCallbacks = {};
-  private reconnectTimers: { log?: ReturnType<typeof setTimeout>; task?: ReturnType<typeof setTimeout> } = {};
+  private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly http: HttpTransport;
   private readonly ws: WebSocketTransport;
 
@@ -292,100 +296,111 @@ export class ApiClient {
     return this.request('GET', '/api/health');
   }
 
-  // ── WebSocket ──
+  // ── 后端调度器 (/api/scheduler) ──
 
+  async schedulerSnapshot(): Promise<ApiResponse<SchedulerSnapshot>> {
+    return this.request('GET', '/api/scheduler/snapshot');
+  }
+
+  async schedulerAddTask(
+    req: SchedulerAddTaskRequest,
+  ): Promise<ApiResponse<SchedulerAddTaskResponse>> {
+    return this.request('POST', '/api/scheduler/tasks', req);
+  }
+
+  async schedulerRemoveTask(taskId: string): Promise<ApiResponse<{ task_id: string }>> {
+    return this.request('DELETE', `/api/scheduler/tasks/${encodeURIComponent(taskId)}`);
+  }
+
+  async schedulerMoveTask(
+    fromIndex: number,
+    toIndex: number,
+  ): Promise<ApiResponse<SchedulerSnapshot>> {
+    return this.request('POST', '/api/scheduler/tasks/move', {
+      from_index: fromIndex,
+      to_index: toIndex,
+    });
+  }
+
+  async schedulerStart(): Promise<ApiResponse<SchedulerSnapshot>> {
+    return this.request('POST', '/api/scheduler/start');
+  }
+
+  /** 手动停止当前任务；后端在 worker 退出后才返回（最长约 30 秒）。 */
+  async schedulerStop(): Promise<ApiResponse<SchedulerSnapshot>> {
+    return this.request('POST', '/api/scheduler/stop', undefined, 45_000);
+  }
+
+  async schedulerClear(): Promise<ApiResponse<SchedulerClearResponse>> {
+    return this.request('POST', '/api/scheduler/clear');
+  }
+
+  async schedulerUpdateAutomation(
+    config: AutomationConfigRequest,
+  ): Promise<ApiResponse<AutomationConfig>> {
+    return this.request('PUT', '/api/scheduler/automation', config);
+  }
+
+  // ── WebSocket /ws/events ──
+
+  /** 连接调度器事件流；断线后每 3 秒重连，重连后后端会先推送完整快照。 */
   connectWebSockets(): void {
     this.shouldReconnectWebSockets = true;
-    this.connectLogWs();
-    this.connectTaskWs();
+    this.connectEventsWs();
   }
 
   disconnectWebSockets(): void {
     this.shouldReconnectWebSockets = false;
-    clearTimeout(this.reconnectTimers.log);
-    clearTimeout(this.reconnectTimers.task);
-    this.reconnectTimers = {};
-    this.wsLog?.close();
-    this.wsTask?.close();
-    this.wsLog = null;
-    this.wsTask = null;
+    clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = undefined;
+    this.wsEvents?.close();
+    this.wsEvents = null;
   }
 
   private wsBaseUrl(): string {
     return this.baseUrl.replace(/^http/, 'ws');
   }
 
-  private connectLogWs(): void {
+  private scheduleReconnect(): void {
     if (!this.shouldReconnectWebSockets) return;
-    if (this.wsLog && (
-      this.wsLog.readyState === WebSocket.OPEN
-      || this.wsLog.readyState === WebSocket.CONNECTING
+    clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = setTimeout(
+      () => this.connectEventsWs(),
+      WS_RECONNECT_DELAY,
+    );
+  }
+
+  private connectEventsWs(): void {
+    if (!this.shouldReconnectWebSockets) return;
+    if (this.wsEvents && (
+      this.wsEvents.readyState === WebSocket.OPEN
+      || this.wsEvents.readyState === WebSocket.CONNECTING
     )) return;
     try {
-      this.wsLog = this.ws.connect(`${this.wsBaseUrl()}/ws/logs`, {
+      this.wsEvents = this.ws.connect(`${this.wsBaseUrl()}/ws/events`, {
         onMessage: data => {
           try {
-            const msg = jsonCodec.parse<WsMessage>(data);
-            if (msg.type === 'log' && this.callbacks.onLog) this.callbacks.onLog(msg as WsLogMessage);
+            this.callbacks.onSchedulerEvent?.(
+              jsonCodec.parse<SchedulerEvent>(data),
+            );
           } catch {
-            Logger.debug('WS /logs: malformed message', 'api');
+            Logger.debug('WS /events: malformed message', 'api');
           }
         },
         onOpen: () => {
-          Logger.debug('WS /logs connected', 'api');
+          Logger.debug('WS /events connected', 'api');
           this.callbacks.onWsStatusChange?.(true);
         },
         onClose: () => {
           this.callbacks.onWsStatusChange?.(false);
           if (!this.shouldReconnectWebSockets) return;
-          Logger.debug('WS /logs disconnected, reconnect in 3s', 'api');
-          this.reconnectTimers.log = setTimeout(() => this.connectLogWs(), WS_RECONNECT_DELAY);
+          Logger.debug('WS /events disconnected, reconnect in 3s', 'api');
+          this.scheduleReconnect();
         },
-        onError: () => this.wsLog?.close(),
+        onError: () => this.wsEvents?.close(),
       });
-
     } catch {
-      if (this.shouldReconnectWebSockets) {
-        this.reconnectTimers.log = setTimeout(
-          () => this.connectLogWs(),
-          WS_RECONNECT_DELAY,
-        );
-      }
-    }
-  }
-
-  private connectTaskWs(): void {
-    if (!this.shouldReconnectWebSockets) return;
-    if (this.wsTask && (
-      this.wsTask.readyState === WebSocket.OPEN
-      || this.wsTask.readyState === WebSocket.CONNECTING
-    )) return;
-    try {
-      this.wsTask = this.ws.connect(`${this.wsBaseUrl()}/ws/task`, {
-        onMessage: data => {
-          try {
-            const msg = jsonCodec.parse<WsMessage>(data);
-            if (msg.type === 'task_update' && this.callbacks.onTaskUpdate) this.callbacks.onTaskUpdate(msg as WsTaskUpdate);
-            else if (msg.type === 'task_completed' && this.callbacks.onTaskCompleted) this.callbacks.onTaskCompleted(msg as WsTaskCompleted);
-          } catch {
-            Logger.debug('WS /task: malformed message', 'api');
-          }
-        },
-        onClose: () => {
-          if (!this.shouldReconnectWebSockets) return;
-          Logger.debug('WS /task disconnected, reconnect in 3s', 'api');
-          this.reconnectTimers.task = setTimeout(() => this.connectTaskWs(), WS_RECONNECT_DELAY);
-        },
-        onError: () => this.wsTask?.close(),
-      });
-
-    } catch {
-      if (this.shouldReconnectWebSockets) {
-        this.reconnectTimers.task = setTimeout(
-          () => this.connectTaskWs(),
-          WS_RECONNECT_DELAY,
-        );
-      }
+      this.scheduleReconnect();
     }
   }
 }

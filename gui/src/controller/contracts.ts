@@ -2,10 +2,8 @@
 import type { ConfigModel } from '../model/ConfigModel.js';
 import type { MapData } from '../model/MapDataLoader.js';
 import type { PlanModel } from '../model/PlanModel.js';
-import type {
-  CronScheduler,
-  Scheduler,
-} from '../model/scheduler/index.js';
+import type { Scheduler } from '../model/scheduler/index.js';
+import type { AutomationSync } from './app/AutomationSync.js';
 import type {
   ManagedBattlePlanSelection,
   PlanPresetSource,
@@ -46,7 +44,7 @@ export interface PlanHost {
 
 export interface StartupHost {
   readonly scheduler: Scheduler;
-  readonly cronScheduler: CronScheduler;
+  readonly automationSync: AutomationSync;
   readonly configModel: ConfigModel;
   appRoot: string;
   plansDir: string;

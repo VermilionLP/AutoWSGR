@@ -9,7 +9,7 @@
 |---|---|---|
 | `userData/usersettings.yaml` | AutoWSGR 业务配置：模拟器、账号、日常自动化 | `ConfigModel` + 安全文件 IPC |
 | `userData/gui_settings.json` | GUI、窗口、Python、CUDA、后端模式、更新和 GUI 自动化 | Main 配置 Service |
-| Renderer `localStorage` | 主题、调试、Cron/额度等轻量可恢复状态 | `StorageAdapter` 和对应 Model |
+| Renderer `localStorage` | 主题、调试等轻量 UI 状态（Cron 与额度由后端 `scheduler_state.json` 保存） | `StorageAdapter` 和对应 Model |
 
 不能把三者合并成一个配置源，也不能让 Renderer 直接用 Node 文件 API。
 
@@ -125,8 +125,7 @@ sequenceDiagram
 只有整个事务成功后，Renderer 才：
 
 - 替换内存 `ConfigModel`。
-- 更新 `CronScheduler` 配置。
-- 更新远征间隔。
+- 通过 `AutomationSync` 把自动化设置（含远征间隔）同步到后端调度器。
 - 写入主题等 UI 偏好。
 - 刷新设置页和主页。
 

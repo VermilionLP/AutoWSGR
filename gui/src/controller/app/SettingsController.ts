@@ -7,7 +7,7 @@ import type {
 import type { LootAutomationPlan } from '../../shared/lootPlans.js';
 import {
   normalFightDailyLimit,
-} from '../../model/scheduler/NormalFightDailyQuota.js';
+} from '../../shared/normalFightQuota.js';
 import type { NormalFightTaskConfig } from '../../types/model.js';
 import type {
   IntensifyMaterialOccurrenceData,

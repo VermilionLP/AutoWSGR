@@ -350,8 +350,7 @@ export interface WsTaskCompleted {
 export type WsMessage = WsLogMessage | WsTaskUpdate | WsTaskCompleted;
 
 export interface ApiClientCallbacks {
-  onLog?: (msg: WsLogMessage) => void;
-  onTaskUpdate?: (msg: WsTaskUpdate) => void;
-  onTaskCompleted?: (msg: WsTaskCompleted) => void;
+  /** /ws/events 中的调度器事件（含 snapshot）。 */
+  onSchedulerEvent?: (event: import('./schedulerApi.js').SchedulerEvent) => void;
   onWsStatusChange?: (connected: boolean) => void;
 }

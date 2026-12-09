@@ -62,12 +62,6 @@ async function runRendererTest(root, tempDirectory) {
     'dist/src/model/ConfigModel.js',
   ));
   const {
-    NormalFightDailyQuota,
-  } = require(rendererPath.join(
-    root,
-    'dist/src/model/scheduler/NormalFightDailyQuota.js',
-  ));
-  const {
     ConfigController,
   } = require(rendererPath.join(
     root,
@@ -1564,13 +1558,12 @@ async function runRendererTest(root, tempDirectory) {
     },
     scheduler: {
       status: 'connected',
-      setAutoExpedition: () => {},
-      setExpeditionInterval: () => {},
+      normalFightRemaining: () => 1,
+      normalFightTotalRemaining: () => 0,
     },
-    cronScheduler: {
-      updateConfig: () => {},
+    automationSync: {
+      sync: () => Promise.resolve(),
     },
-    normalFightDailyQuota: new NormalFightDailyQuota(),
     templateCtrl: {},
     startupCtrl: {
       startSystem: () => {},

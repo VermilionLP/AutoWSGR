@@ -7,11 +7,8 @@ import { ConfigModel } from '../../model/ConfigModel';
 import type { ConfigView } from '../../view/config/ConfigView';
 import type { SetupWizardView } from '../../view/setup/SetupWizardView';
 import type { MainView } from '../../view/main/MainView';
-import type {
-  CronScheduler,
-  NormalFightDailyQuota,
-  Scheduler,
-} from '../../model/scheduler';
+import type { Scheduler } from '../../model/scheduler';
+import type { AutomationSync } from './AutomationSync';
 import type { StartupController } from '../startup/StartupController';
 import type {
   EmulatorConfig,
@@ -73,8 +70,7 @@ export interface ConfigControllerHost {
   readonly setupView: SetupWizardView;
   readonly mainView: MainView;
   readonly scheduler: Scheduler;
-  readonly cronScheduler: CronScheduler;
-  readonly normalFightDailyQuota: NormalFightDailyQuota;
+  readonly automationSync: AutomationSync;
   startupCtrl: StartupController | null;
   configDir: string;
 }
@@ -343,7 +339,7 @@ export class ConfigController {
       autoNormalFight: cfg.daily_automation.auto_normal_fight,
       normalFightTasks: cfg.daily_automation.normal_fight_tasks,
       normalFightRemaining: cfg.daily_automation.normal_fight_tasks.length > 0
-        ? this.host.normalFightDailyQuota.totalRemaining(
+        ? this.host.scheduler.normalFightTotalRemaining(
             cfg.daily_automation.normal_fight_tasks,
           )
         : null,
@@ -488,24 +484,7 @@ export class ConfigController {
       this.host.mainView.setDebugMode(collected.debugMode);
       applyTheme();
 
-      const da = this.host.configModel.current.daily_automation;
-      const gui = this.host.configModel.currentGuiAutomation;
-      this.host.cronScheduler.updateConfig({
-        autoExercise: da.auto_exercise,
-        exerciseFleetId: da.exercise_fleet_id ?? 1,
-        autoBattle: da.auto_battle,
-        battleType: da.battle_type,
-        battleTimes: gui.battleTimes,
-        autoNormalFight: da.auto_normal_fight,
-        autoDecisive: gui.autoDecisive,
-        decisiveTemplateId: gui.decisiveTemplateId,
-        autoLoot: gui.autoLoot,
-        lootPlanSource: gui.lootPlanSource,
-        lootPlanId: gui.lootPlanId,
-        lootStopCount: gui.lootStopCount,
-      });
-      this.host.scheduler.setAutoExpedition(da.auto_expedition);
-      this.host.scheduler.setExpeditionInterval(gui.expeditionInterval);
+      void this.host.automationSync.sync();
       this.refreshNormalFightRemaining();
       this.savedConfigSnapshot = this.configSnapshot(collected);
 
@@ -538,7 +517,7 @@ export class ConfigController {
       .normal_fight_tasks;
     this.host.configView.setNormalFightRemaining(
       tasks,
-      this.host.normalFightDailyQuota.totalRemaining(tasks),
+      this.host.scheduler.normalFightTotalRemaining(tasks),
     );
   }
 

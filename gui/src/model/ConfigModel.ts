@@ -28,7 +28,7 @@ import {
 } from '../shared/decisiveAutomation.js';
 import { normalizeFleetShipTypeCode } from '../shared/fleetShipTypes.js';
 import { DAILY_CAMPAIGN_TIMES } from '../shared/campaign.js';
-import { normalFightDailyLimit } from './scheduler/NormalFightDailyQuota.js';
+import { normalFightDailyLimit } from '../shared/normalFightQuota.js';
 import { Logger } from '../utils/Logger';
 
 const DEFAULT_SETTINGS: UserSettings = {

@@ -14,7 +14,7 @@ import {
 } from '../../shared/lootPlans.js';
 import {
   normalFightDailyLimit,
-} from '../../model/scheduler/NormalFightDailyQuota.js';
+} from '../../shared/normalFightQuota.js';
 import {
   BattlePlanLoaderView,
   type BattlePlanLoaderPurpose,

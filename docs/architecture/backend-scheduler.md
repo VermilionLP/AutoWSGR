@@ -7,7 +7,8 @@
 通过 `/api/scheduler/*` 和 WebSocket `/ws/events` 对外提供。它与 CLI 用的阻塞式
 `autowsgr.scheduler.TaskScheduler` 互不依赖。
 
-> 目前只在后端实现了调度器；GUI 仍使用自己的调度器，之后再切换到后端调度。
+> GUI 已切换为后端调度器的客户端（`gui/src/model/scheduler/Scheduler.ts`），
+> 自动化设置由 `gui/src/controller/app/AutomationSync.ts` 推送，见 `gui/docs/architecture/02-task-scheduling.md`。
 
 ## 模块
 

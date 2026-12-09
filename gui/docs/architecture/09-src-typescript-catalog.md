@@ -39,8 +39,9 @@ src/
 | `NavigationController.ts` | 页面与方案标签导航 |
 | `OperationsController.ts` | 远征、奖励等快捷操作 |
 | `rendering.ts` | 主页面 ViewObject |
-| `ScheduledTaskLoader.ts` | 自动化设置到 SchedulerTask |
-| `SchedulerBinder.ts` | Scheduler/Cron/日志/UI 联结 |
+| `AutomationSync.ts` | 自动化设置同步到后端调度器 |
+| `ScheduledTaskLoader.ts` | 自动化计划到预构建任务 |
+| `SchedulerBinder.ts` | 调度事件/日志/UI 联结 |
 | `SchedulerRuntimeTracker.ts` | 运行日志派生状态 |
 | `SettingsController.ts` | 环境、设备、资料库、更新和主题 |
 
@@ -124,20 +125,11 @@ src/
 | `ShipMatcher.ts` | 舰船匹配 |
 | `index.ts` | Fleet 领域出口 |
 
-### `model/scheduler`（11）
+### `model/scheduler`（2）
 
 | 文件 | 责任 |
 |---|---|
-| `CampaignDailyQuota.ts` | 战役每日正常结算额度 |
-| `CronScheduler.ts` | 每分钟自动任务触发 |
-| `ExpeditionTimer.ts` | 远征倒计时 |
-| `NormalFightDailyQuota.ts` | 自动出击每日额度状态 |
-| `RepairManager.ts` | 泡澡和轮换编队 |
-| `Scheduler.ts` | 任务生命周期 |
-| `SchedulerRepairPolicy.ts` | 修理调度纯策略 |
-| `SchedulerTaskPolicy.ts` | 任务构建和插入纯策略 |
-| `StopConditionChecker.ts` | 三阶段停止条件 |
-| `TaskQueue.ts` | 就绪/延迟队列 |
+| `Scheduler.ts` | 后端调度器客户端（请求、事件、只读视图） |
 | `index.ts` | Scheduler 领域出口 |
 
 ### 统计（1）
@@ -212,6 +204,8 @@ src/
 | `ipc.ts` | ElectronBridge 与 Main DTO |
 | `model.ts` | 配置、方案、模板等领域类型 |
 | `scheduler.ts` | SchedulerTask、状态和回调 |
+| `schedulerApi.ts` | 后端调度器契约类型（取自生成类型） |
+| `api.generated.ts` | 由 `contracts/openapi.json` 生成，不手工修改 |
 | `statistics.ts` | 出征统计 |
 | `view.ts` | Controller 到 View 的 ViewObject |
 

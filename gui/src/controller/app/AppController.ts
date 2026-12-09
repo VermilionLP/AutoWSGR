@@ -18,12 +18,7 @@ import {
 } from '../../view/theme';
 import { ConfigModel } from '../../model/ConfigModel';
 import { ApiClient } from '../../model/ApiClient';
-import {
-  CampaignDailyQuota,
-  CronScheduler,
-  NormalFightDailyQuota,
-  Scheduler,
-} from '../../model/scheduler';
+import { Scheduler } from '../../model/scheduler';
 import { TaskGroupModel } from '../../model/TaskGroupModel';
 import { TemplateModel } from '../../model/TemplateModel';
 import { Logger } from '../../utils/Logger';
@@ -45,6 +40,7 @@ import {
 } from '../migration/MigrationConflictController';
 
 import { SchedulerBinder } from './SchedulerBinder';
+import { AutomationSync } from './AutomationSync';
 import { ConfigController } from './ConfigController';
 import { CurrentFleetController } from './CurrentFleetController';
 import { NavigationController } from './NavigationController';
@@ -67,9 +63,7 @@ export class AppController {
 
   private api: ApiClient;
   private scheduler: Scheduler;
-  private cronScheduler: CronScheduler;
-  private campaignDailyQuota: CampaignDailyQuota;
-  private normalFightDailyQuota: NormalFightDailyQuota;
+  private automationSync: AutomationSync;
   private schedulerBinder: SchedulerBinder;
   private configCtrl!: ConfigController;
   private navigationCtrl: NavigationController;
@@ -104,8 +98,6 @@ export class AppController {
     this.configModel = new ConfigModel();
     this.taskGroupModel = new TaskGroupModel();
     this.templateModel = new TemplateModel();
-    this.campaignDailyQuota = new CampaignDailyQuota();
-    this.normalFightDailyQuota = new NormalFightDailyQuota();
     this.fleetPlannerCtrl.setTaskGroupsProvider(
       () => this.taskGroupModel.groups,
     );
@@ -116,10 +108,7 @@ export class AppController {
       port = 8438;
     }
     this.api = new ApiClient(`http://localhost:${port}`);
-    this.scheduler = new Scheduler(
-      this.api,
-      () => this.configModel.current.ocr.ship_name_aliases,
-    );
+    this.scheduler = new Scheduler(this.api);
     this.navigationCtrl = new NavigationController({
       loadFleetPlanner: () => this.fleetPlannerCtrl.load(),
       ensureDefaultPlan: () => this.planCtrl.ensureDefaultPlan(),
@@ -141,31 +130,15 @@ export class AppController {
       () => this.configModel.current.intensify,
     );
 
-    const cfg = this.configModel.current.daily_automation;
-    const gui = this.configModel.currentGuiAutomation;
-    this.cronScheduler = new CronScheduler({
-      autoExercise: cfg.auto_exercise,
-      exerciseFleetId: cfg.exercise_fleet_id ?? 1,
-      autoBattle: cfg.auto_battle,
-      battleType: cfg.battle_type,
-      battleTimes: gui.battleTimes,
-      autoNormalFight: cfg.auto_normal_fight,
-      autoDecisive: gui.autoDecisive,
-      decisiveTemplateId: gui.decisiveTemplateId,
-      autoLoot: gui.autoLoot,
-      lootPlanSource: gui.lootPlanSource,
-      lootPlanId: gui.lootPlanId,
-      lootStopCount: gui.lootStopCount,
+    this.automationSync = new AutomationSync({
+      api: this.api,
+      configModel: this.configModel,
+      templateModel: this.templateModel,
     });
 
     this.schedulerBinder = new SchedulerBinder({
       scheduler: this.scheduler,
-      cronScheduler: this.cronScheduler,
       api: this.api,
-      templateModel: this.templateModel,
-      configModel: this.configModel,
-      campaignDailyQuota: this.campaignDailyQuota,
-      normalFightDailyQuota: this.normalFightDailyQuota,
       renderMain: () => this.renderMain(),
       refreshNormalFightRemaining: () => (
         this.configCtrl?.refreshNormalFightRemaining()
@@ -185,7 +158,6 @@ export class AppController {
     this.navigationCtrl.bindPlanNavigation();
     this.bindQueueActions();
     this.schedulerBinder.bindSchedulerCallbacks();
-    this.schedulerBinder.bindCronCallbacks();
 
     this.decisivePlanCtrl.bindActions();
     void this.decisivePlanCtrl.load();
@@ -243,8 +215,7 @@ export class AppController {
       setupView: this.setupView,
       mainView: this.mainView,
       scheduler: this.scheduler,
-      cronScheduler: this.cronScheduler,
-      normalFightDailyQuota: this.normalFightDailyQuota,
+      automationSync: this.automationSync,
       startupCtrl: null,
       configDir: this.configDir,
     });
@@ -259,7 +230,7 @@ export class AppController {
         this.planCtrl.pickManagedLootPlans(currentPlans)
       ),
       getNormalFightRemaining: task => (
-        this.normalFightDailyQuota.remaining(task)
+        this.scheduler.normalFightRemaining(task)
       ),
       reloadShipLibrary: async () => {
         await Promise.all([
@@ -293,6 +264,7 @@ export class AppController {
 
     this.mainView.onBeforeUnload = () => {
       this.schedulerBinder.dispose();
+      this.automationSync.dispose();
       this.fleetPlannerCtrl.dispose();
       this.decisivePlanCtrl.dispose();
       this.configView.dispose();
@@ -308,7 +280,7 @@ export class AppController {
     // 加载配置 → 检测模拟器 → 渲染 → 连接
     this.startupCtrl = new StartupController({
       scheduler: this.scheduler,
-      cronScheduler: this.cronScheduler,
+      automationSync: this.automationSync,
       configModel: this.configModel,
       appRoot: this.appRoot,
       plansDir: this.plansDir,
@@ -337,22 +309,7 @@ export class AppController {
       },
       loadConfigAndSync: async () => {
         await this.configCtrl.loadConfig();
-        const da = this.configModel.current.daily_automation;
-        const gui = this.configModel.currentGuiAutomation;
-        this.cronScheduler.updateConfig({
-          autoExercise: da.auto_exercise,
-          exerciseFleetId: da.exercise_fleet_id ?? 1,
-          autoBattle: da.auto_battle,
-          battleType: da.battle_type,
-          battleTimes: gui.battleTimes,
-          autoNormalFight: da.auto_normal_fight,
-          autoDecisive: gui.autoDecisive,
-          decisiveTemplateId: gui.decisiveTemplateId,
-          autoLoot: gui.autoLoot,
-          lootPlanSource: gui.lootPlanSource,
-          lootPlanId: gui.lootPlanId,
-          lootStopCount: gui.lootStopCount,
-        });
+        void this.automationSync.sync();
       },
       detectAndApplyEmulator: () => this.configCtrl.detectAndApplyEmulator(),
       showSetupWizard: () => this.configCtrl.showSetupWizard(),
@@ -381,7 +338,6 @@ export class AppController {
             const message = msgMatch ? msgMatch[1].trim() : clean;
             this.schedulerBinder.handleBackendRuntimeLog(message);
             Logger.logLevel(level, message);
-            this.scheduler.processBackendLog(message);
           });
         }
       },

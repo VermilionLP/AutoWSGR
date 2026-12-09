@@ -95,7 +95,9 @@ export class LogView {
   appendLog(entry: LogEntryVO): void {
     if (this.shouldDrop(entry)) return;
 
-    const level = entry.level || 'info';
+    // Logger 使用 'warn'，面板的过滤按钮、计数和图标使用 'warning'；
+    // 不统一时警告会被隐藏且不计数。
+    const level = entry.level === 'warn' ? 'warning' : (entry.level || 'info');
     this.logCounts[level] = (this.logCounts[level] || 0) + 1;
     this.updateFilterCount(level);
 

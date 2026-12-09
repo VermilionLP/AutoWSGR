@@ -3,7 +3,29 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { PlanModel } = require('../../dist/src/model/PlanModel.js');
-const { TaskQueue } = require('../../dist/src/model/scheduler/TaskQueue.js');
+const {
+  resolveFleetPreset,
+  resolveFleetPresetRules,
+} = require('../../dist/src/model/fleet/index.js');
+const { toBackendName } = require('../../dist/src/shared/shipNameNormalizer.js');
+
+/**
+ * 把舰队预设写入单轮请求（与 queueLoader 构建请求时使用的同一组共享转换），
+ * 供下面的契约用例交给后端 pydantic 模型校验。
+ */
+function applyFleetPreset(request, presets, presetIndex, fleetId, aliases = {}) {
+  const preset = presets?.[presetIndex];
+  if (!preset) return;
+  const fleet = resolveFleetPreset(preset.ships).map(toBackendName);
+  const fleetRules = resolveFleetPresetRules(preset.ships, aliases);
+  request.plan = {
+    ...(request.plan ?? {}),
+    ...(fleet.length > 0 ? { fleet } : {}),
+    ...(fleetRules.length > 0 ? { fleet_rules: fleetRules } : {}),
+    fleet_id: fleetId,
+  };
+  if (request.type === 'event_fight') request.fleet_id = fleetId;
+}
 const {
   buildPlanQueueRequest,
 } = require('../../dist/src/controller/taskGroup/queueLoader.js');
@@ -301,12 +323,7 @@ function buildFleetContractCase(name, sourceYaml) {
       fleet_id: 1,
     },
   };
-  new TaskQueue().switchTaskPreset({
-    request: contractRequest,
-    fleetId: 1,
-    fleetPresets: contractPlan.data.fleet_presets,
-    currentPresetIndex: -1,
-  }, 0);
+  applyFleetPreset(contractRequest, contractPlan.data.fleet_presets, 0, 1);
   return {
     name,
     source_yaml: sourceYaml,
@@ -463,13 +480,7 @@ const request = {
   },
 };
 
-const task = {
-  request,
-  fleetId: 1,
-  fleetPresets: plan.data.fleet_presets,
-  currentPresetIndex: -1,
-};
-new TaskQueue().switchTaskPreset(task, 0);
+applyFleetPreset(request, plan.data.fleet_presets, 0, 1);
 
 const [candidateOnly, strictPrimary, anonymousFilter] =
   request.plan.fleet_rules;
@@ -710,12 +721,13 @@ const rotatedAliasRequest = {
   times: 1,
   plan: {},
 };
-new TaskQueue(() => shipNameAliases).switchTaskPreset({
-  request: rotatedAliasRequest,
-  fleetId: 1,
-  fleetPresets: aliasPlan.data.fleet_presets,
-  currentPresetIndex: -1,
-}, 0);
+applyFleetPreset(
+  rotatedAliasRequest,
+  aliasPlan.data.fleet_presets,
+  0,
+  1,
+  shipNameAliases,
+);
 assert.deepEqual(rotatedAliasRequest.plan.fleet_rules[0], {
   name: '85工程',
   search_name: '契卡洛夫',
