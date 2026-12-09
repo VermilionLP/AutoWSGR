@@ -36,3 +36,12 @@ export {
   checkEnvironment,
   readBundledBackendManifest,
 } from './envCheck';
+
+export {
+  GPU_PROBE_TTL_MS,
+  bundledBackendFingerprint,
+  clearStartupChecks,
+  readStartupCheck,
+  startupCheckKey,
+  writeStartupCheck,
+} from './startupCache';

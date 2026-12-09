@@ -23,6 +23,12 @@ import {
   resolvePythonEnvironment,
 } from './environment';
 import { PYTHON_DEPENDENCY_SPECS } from './dependencies';
+import {
+  bundledBackendFingerprint,
+  readStartupCheck,
+  startupCheckKey,
+  writeStartupCheck,
+} from './startupCache';
 
 const execAsync = promisify(exec);
 
@@ -130,6 +136,11 @@ async function probeCoreDependencies(
     '    r["autowsgr_path"] = None',
     'print(json.dumps(r))',
   ];
+  const fingerprint = bundledBackendFingerprint(environment);
+  const cacheKey = startupCheckKey('deps', scriptLines);
+  const cached = readStartupCheck<CoreDepProbeResult>(fingerprint, cacheKey);
+  if (cached) return cached;
+
   fs.writeFileSync(checkScript, scriptLines.join('\n'), 'utf-8');
 
   try {
@@ -165,6 +176,9 @@ async function probeCoreDependencies(
     for (const dependency of PYTHON_DEPENDENCY_SPECS) {
       result[dependency.key] = Boolean(depResult[dependency.key]);
     }
+    const complete = result.autowsgr !== null
+      && PYTHON_DEPENDENCY_SPECS.every(dependency => result[dependency.key]);
+    if (complete) writeStartupCheck(fingerprint, cacheKey, result);
     return result;
   } catch {
     return null;

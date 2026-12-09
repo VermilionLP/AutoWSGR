@@ -76,6 +76,9 @@ jobs:
       - name: Test overview page and shortcuts
         run: node scripts/tests/test-overview.mjs
 
+      - name: Test startup check cache
+        run: node scripts/tests/test-startup-cache.mjs
+
       - name: Test migration compatibility
         run: node scripts/tests/test-migrations.js
 

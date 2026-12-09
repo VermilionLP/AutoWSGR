@@ -10,12 +10,18 @@ import {
   ChildProcess,
 } from 'child_process';
 import {
+  GPU_PROBE_TTL_MS,
   buildBackendRuntimeEnvironment,
+  bundledBackendFingerprint,
+  clearStartupChecks,
   ensurePthFile,
   ensureSslCertForPython,
   findPython,
+  readStartupCheck,
   resolveConfiguredCudaRoot,
   resolvePythonEnvironment,
+  startupCheckKey,
+  writeStartupCheck,
 } from '../pythonEnv';
 import {
   applyBackendRuntimeSettings,
@@ -114,6 +120,7 @@ function resolveBackendOcrGpuMode(
   requestedMode: BackendOcrGpuMode,
   cwd: string,
   processEnv: NodeJS.ProcessEnv,
+  fingerprint: string | null = null,
 ): Promise<ResolvedBackendOcrGpuMode> {
   if (requestedMode === 'cpu') return Promise.resolve('cpu');
 
@@ -130,6 +137,15 @@ function resolveBackendOcrGpuMode(
     '    result = {"available": False, "error": str(exc)}',
     'print(json.dumps(result, ensure_ascii=False))',
   ].join('\n');
+
+  // CUDA 可用性取决于 Python 环境和 CUDA 路径；同一内置后端 7 天内复用探测结果。
+  const cacheKey = startupCheckKey('gpu', probe, processEnv.PATH ?? '', processEnv.CUDA_PATH ?? '');
+  const cachedAvailable = readStartupCheck<boolean>(fingerprint, cacheKey, GPU_PROBE_TTL_MS);
+  if (cachedAvailable !== undefined) {
+    try {
+      return Promise.resolve(selectBackendOcrGpuMode(requestedMode, cachedAvailable));
+    } catch { /* 强制 CUDA 但缓存为不可用：重新探测。 */ }
+  }
 
   return new Promise((resolve, reject) => {
     execFile(
@@ -159,6 +175,7 @@ function resolveBackendOcrGpuMode(
               error?: string;
             };
             available = result.available === true;
+            writeStartupCheck(fingerprint, cacheKey, available);
             detail = result.error
               ?? `PyTorch ${result.torch_version ?? 'unknown'}, CUDA ${
                 result.cuda_version ?? '不可用'
@@ -194,10 +211,16 @@ function verifyBackendRuntimeContract(
   environment: ReturnType<typeof resolvePythonEnvironment>,
   cwd: string,
   processEnv: NodeJS.ProcessEnv,
-): Promise<void> {
+  fingerprint: string | null = null,
+): Promise<boolean> {
   const probe = withResourcePythonBootstrap(
     buildBackendCapabilityProbe(environment),
   );
+  // 契约只取决于后端代码和检查脚本本身；同一内置后端验证通过一次即可。
+  const cacheKey = startupCheckKey('contract', probe);
+  if (readStartupCheck<boolean>(fingerprint, cacheKey) === true) {
+    return Promise.resolve(true);
+  }
   return new Promise((resolve, reject) => {
     execFile(
       pythonCommand,
@@ -213,7 +236,8 @@ function verifyBackendRuntimeContract(
         if (!error) {
           const message = String(stdout).trim();
           if (message) console.log(`[Backend] ${message}`);
-          resolve();
+          writeStartupCheck(fingerprint, cacheKey, true);
+          resolve(false);
           return;
         }
         const detail = String(stderr || stdout || error.message)
@@ -235,6 +259,7 @@ export async function startBackend(): Promise<void> {
   }
   const environment = resolvePythonEnvironment(pythonCmd);
   if (environment.useLocalSite) ensurePthFile();
+  const fingerprint = bundledBackendFingerprint(environment);
 
   const certFile = await ensureSslCertForPython(pythonCmd);
   if (certFile) console.log(`[Backend] TLS cert: ${certFile}`);
@@ -294,6 +319,7 @@ export async function startBackend(): Promise<void> {
     requestedOcrGpuMode,
     cwd,
     runtimeEnv,
+    fingerprint,
   );
   ctx.sendToRenderer(
     'backend-log',
@@ -352,15 +378,18 @@ export async function startBackend(): Promise<void> {
     );
   }
 
-  await verifyBackendRuntimeContract(
+  const contractFromCache = await verifyBackendRuntimeContract(
     pythonCmd,
     environment,
     cwd,
     backendEnv,
+    fingerprint,
   );
   ctx.sendToRenderer(
     'backend-log',
-    '[GUI] 后端运行契约验证通过',
+    contractFromCache
+      ? '[GUI] 后端运行契约验证通过（内置后端未变化，沿用上次结果）'
+      : '[GUI] 后端运行契约验证通过',
   );
 
   // MuMu 多开实例不会自动被 ADB 发现，因此启动前主动连接。
@@ -445,6 +474,8 @@ export async function startBackend(): Promise<void> {
   });
   spawnedProcess.on('close', (code) => {
     console.log(`[Backend] 进程退出, code=${code}`);
+    // 非正常退出（且不是我们主动停止）时清除检查缓存，下次启动重新完整检查。
+    if (code !== 0 && code !== null && !backendStopPromise) clearStartupChecks();
     if (backendProcess === spawnedProcess) backendProcess = null;
   });
 }
