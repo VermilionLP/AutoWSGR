@@ -1,7 +1,11 @@
 /**
- * 按 AutoWSGR 主库目录同步地图，并生成 GUI 活动地图清单。
- * normal/event 转为 GUI JSON，decisive_battle 数据保持主库 YAML 原文。
- * 目标目录采用严格镜像，删除主库契约外的旧命名和重复资源。
+ * 按 AutoWSGR 后端地图数据生成 GUI 地图资源，并生成 GUI 活动地图清单。
+ * normal/event 转为 GUI JSON，decisive_battle 数据保持后端 YAML 原文。
+ * 目标目录采用严格镜像，删除后端契约外的旧命名和重复资源。
+ *
+ * 后端同一张图可能同时有 JSON（含节点类型、迂回、夜战）和旧 YAML（仅坐标与
+ * 连线）。有 JSON 时以后端为准；只有 YAML 时保留 GUI 已提交文件中的节点标注，
+ * 因为这些标注目前只存在于 GUI 资源中。
  *
  * 用法:
  *   node scripts/sync-map-resources.js
@@ -18,7 +22,7 @@ const args = process.argv.slice(2);
 const backendArgIndex = args.indexOf('--backend');
 const backendRoot = backendArgIndex >= 0
   ? path.resolve(args[backendArgIndex + 1] ?? '')
-  : path.resolve(guiRoot, '..', 'AutoWSGR');
+  : path.resolve(guiRoot, '..');
 const checkOnly = args.includes('--check');
 const sourceMapRoot = path.join(
   backendRoot,
@@ -61,22 +65,22 @@ function writeOrCheck(filePath, content) {
 }
 
 function parseSourceFileName(fileName) {
-  const oldMatch = fileName.match(/^([EH])-(\d+)\.ya?ml$/i);
+  const oldMatch = fileName.match(/^([EH])-(\d+)\.(?:ya?ml|json)$/i);
   if (oldMatch) {
     return {
       chapter: oldMatch[1].toUpperCase(),
       map: oldMatch[2],
-      targetName: fileName.replace(/\.ya?ml$/i, '.json'),
+      targetName: fileName.replace(/\.(?:ya?ml|json)$/i, '.json'),
     };
   }
 
-  const newMatch = fileName.match(/Ex-(\d+)-(α|β)\.ya?ml$/i);
+  const newMatch = fileName.match(/Ex-(\d+)-(α|β)\.(?:ya?ml|json)$/i);
   if (!newMatch) return null;
   const prefix = fileName.slice(0, newMatch.index);
   return {
     chapter: prefix.endsWith('H-') ? 'H' : 'E',
     map: `${newMatch[1]}${newMatch[2] === 'β' ? 'b' : 'a'}`,
-    targetName: fileName.replace(/\.ya?ml$/i, '.json'),
+    targetName: fileName.replace(/\.(?:ya?ml|json)$/i, '.json'),
   };
 }
 
@@ -85,7 +89,46 @@ function readJson(filePath) {
   return JSON.parse(fs.readFileSync(filePath, 'utf8'));
 }
 
-function convertMap(source, existing) {
+// 后端节点类型 -> GUI 节点类型；对照表按现有 GUI 普通图逐节点核对得出。
+const BACKEND_NODE_TYPES = {
+  NULL: 'Start',
+  FIGHT: 'Normal',
+  BOSS: 'Boss',
+  LITTLE_BOSS: 'Suppress',
+  REWARD: 'Resource',
+  LOSS: 'Penalty',
+  AIR_ATTACK: 'Aerial',
+  SPECIAL_POINT: 'Hard',
+};
+
+function isBackendAnnotated(source) {
+  return Object.values(source).some(
+    point => point && typeof point === 'object' && typeof point.type === 'string',
+  );
+}
+
+function convertAnnotatedMap(source, filePath) {
+  const output = {};
+  for (const [nodeId, point] of Object.entries(source)) {
+    assert.ok(point && typeof point === 'object', `节点 ${nodeId} 格式无效: ${filePath}`);
+    const type = BACKEND_NODE_TYPES[point.type];
+    assert.ok(type, `未知后端节点类型 ${point.type}: ${filePath}#${nodeId}`);
+    const position = (Array.isArray(point.position) ? point.position : []).map(Number);
+    assert.equal(position.length, 2, `节点 ${nodeId} 缺少坐标: ${filePath}`);
+    assert.ok(position.every(Number.isFinite), `节点 ${nodeId} 坐标无效: ${filePath}`);
+    output[nodeId] = {
+      type,
+      detour: point.detour === true,
+      night: point.night === true,
+      position,
+      next: Array.isArray(point.next) ? point.next.map(String) : [],
+    };
+  }
+  return output;
+}
+
+function convertMap(source, existing, filePath) {
+  if (isBackendAnnotated(source)) return convertAnnotatedMap(source, filePath);
   const output = {};
   for (const [nodeId, rawPoint] of Object.entries(source)) {
     const positionOnly = Array.isArray(rawPoint);
@@ -134,21 +177,38 @@ function mapSort(left, right) {
 }
 
 function loadSourceMap(filePath) {
-  const source = yaml.load(fs.readFileSync(filePath, 'utf8'));
-  assert.ok(source && typeof source === 'object', `地图 YAML 无效: ${filePath}`);
+  const text = fs.readFileSync(filePath, 'utf8');
+  const source = /\.json$/i.test(filePath) ? JSON.parse(text) : yaml.load(text);
+  assert.ok(source && typeof source === 'object', `地图数据无效: ${filePath}`);
   return source;
+}
+
+/** 同名地图同时有 JSON 与 YAML 时只取 JSON。 */
+function preferJsonSources(fileNames) {
+  const byBase = new Map();
+  for (const file of fileNames) {
+    const base = file.replace(/\.(?:ya?ml|json)$/i, '');
+    if (base === file) continue;
+    const current = byBase.get(base);
+    if (!current || /\.json$/i.test(file)) byBase.set(base, file);
+  }
+  return [...byBase.values()].sort();
 }
 
 function syncNormalMaps() {
   let count = 0;
   const files = [];
-  for (const file of fs.readdirSync(sourceNormalRoot).sort()) {
-    if (!/^\d+-\d+\.ya?ml$/i.test(file)) continue;
-    const targetName = file.replace(/\.ya?ml$/i, '.json');
+  const sources = preferJsonSources(
+    fs.readdirSync(sourceNormalRoot).filter(file => /^\d+-\d+\.(?:ya?ml|json)$/i.test(file)),
+  );
+  for (const file of sources) {
+    const targetName = file.replace(/\.(?:ya?ml|json)$/i, '.json');
     const targetPath = path.join(targetNormalRoot, targetName);
+    const sourcePath = path.join(sourceNormalRoot, file);
     const converted = convertMap(
-      loadSourceMap(path.join(sourceNormalRoot, file)),
+      loadSourceMap(sourcePath),
       readJson(targetPath),
+      sourcePath,
     );
     writeOrCheck(targetPath, `${JSON.stringify(converted, null, 2)}\n`);
     files.push(targetPath);
@@ -173,7 +233,7 @@ function syncEventMaps() {
     const chapters = { E: [], H: [] };
     const files = { E: {}, H: {} };
 
-    for (const file of fs.readdirSync(sourceDirectory).sort()) {
+    for (const file of preferJsonSources(fs.readdirSync(sourceDirectory))) {
       const parsedName = parseSourceFileName(file);
       if (!parsedName) continue;
       const { chapter, map, targetName } = parsedName;
@@ -183,9 +243,11 @@ function syncEventMaps() {
         `活动地图命名匹配歧义: ${eventName}/${chapter}-${map}`,
       );
       const targetPath = path.join(targetDirectory, targetName);
+      const sourcePath = path.join(sourceDirectory, file);
       const converted = convertMap(
-        loadSourceMap(path.join(sourceDirectory, file)),
+        loadSourceMap(sourcePath),
         readJson(targetPath),
+        sourcePath,
       );
       writeOrCheck(targetPath, `${JSON.stringify(converted, null, 2)}\n`);
       targetFiles.push(targetPath);

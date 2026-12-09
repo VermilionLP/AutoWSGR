@@ -1,0 +1,2579 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "AutoWSGR HTTP API",
+    "description": "战舰少女R 自动化脚本 HTTP 接口",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/system/start": {
+      "post": {
+        "tags": [
+          "system"
+        ],
+        "summary": "System Start",
+        "description": "启动系统 (连接模拟器、启动游戏)。",
+        "operationId": "system_start_api_system_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SystemStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/stop": {
+      "post": {
+        "tags": [
+          "system"
+        ],
+        "summary": "System Stop",
+        "description": "停止系统。",
+        "operationId": "system_stop_api_system_stop_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/status": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "System Status",
+        "description": "获取系统状态。",
+        "operationId": "system_status_api_system_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/emulator/devices": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Emulator Devices",
+        "description": "查询 ADB 设备列表，用于检查模拟器运行状态。\n\n会先对已知 TCP serial（MuMu 等）执行 adb connect，再列出设备。",
+        "operationId": "emulator_devices_api_system_emulator_devices_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/task/start": {
+      "post": {
+        "tags": [
+          "task"
+        ],
+        "summary": "Task Start",
+        "description": "启动任务 (异步执行，立即返回)。",
+        "operationId": "task_start_api_task_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/NormalFightRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EventFightRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CampaignRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ExerciseRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DecisiveRequest"
+                  }
+                ],
+                "title": "Request",
+                "discriminator": {
+                  "propertyName": "type",
+                  "mapping": {
+                    "normal_fight": "#/components/schemas/NormalFightRequest",
+                    "event_fight": "#/components/schemas/EventFightRequest",
+                    "campaign": "#/components/schemas/CampaignRequest",
+                    "exercise": "#/components/schemas/ExerciseRequest",
+                    "decisive": "#/components/schemas/DecisiveRequest"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/task/stop": {
+      "post": {
+        "tags": [
+          "task"
+        ],
+        "summary": "Task Stop",
+        "description": "停止当前任务。",
+        "operationId": "task_stop_api_task_stop_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/task/status": {
+      "get": {
+        "tags": [
+          "task"
+        ],
+        "summary": "Task Status",
+        "description": "查询当前任务状态。",
+        "operationId": "task_status_api_task_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_TaskStatusResponse_"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/game/acquisition": {
+      "get": {
+        "tags": [
+          "game"
+        ],
+        "summary": "Game Acquisition",
+        "description": "从出征面板截图 OCR 识别今日舰船 (X/500) 与战利品 (X/50) 获取数量。\n\n仅在空闲时可用 (需要控制画面导航到出征面板)。",
+        "operationId": "game_acquisition_api_game_acquisition_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/game/context": {
+      "get": {
+        "tags": [
+          "game"
+        ],
+        "summary": "Game Context Info",
+        "description": "返回当前游戏上下文中的运行时状态。\n\n包含资源、舰队、远征、建造等完整游戏状态数据。\n不需要截图或画面操作，直接读取内存中的状态。",
+        "operationId": "game_context_info_api_game_context_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/expedition/status": {
+      "get": {
+        "tags": [
+          "game"
+        ],
+        "summary": "Expedition Status",
+        "description": "查询远征槽位状态（4 个槽位的章节、节点、剩余时间等）。",
+        "operationId": "expedition_status_api_expedition_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/build/status": {
+      "get": {
+        "tags": [
+          "game"
+        ],
+        "summary": "Build Status",
+        "description": "查询建造队列状态。",
+        "operationId": "build_status_api_build_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/intensify/snapshot-sessions": {
+      "post": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Intensify Snapshot Session",
+        "description": "Scan both complete inventories and publish one short-lived read-only session.",
+        "operationId": "intensify_snapshot_session_api_intensify_snapshot_sessions_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_IntensifySnapshotSessionResponse_"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/intensify/preview": {
+      "post": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Intensify Preview",
+        "description": "Validate a manual policy without acquiring or reading the shared device.",
+        "operationId": "intensify_preview_api_intensify_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntensifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/intensify/snapshot-preview": {
+      "post": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Intensify Snapshot Preview",
+        "description": "Preview exact server-owned inventory occurrences without touching the device.",
+        "operationId": "intensify_snapshot_preview_api_intensify_snapshot_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntensifySnapshotPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_IntensifySnapshotPreviewResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/intensify": {
+      "post": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Intensify Action",
+        "description": "执行自动强化流程（持有设备独占 Lease）。",
+        "operationId": "intensify_action_api_intensify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AutoIntensifyRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/expedition/check": {
+      "post": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Expedition Check",
+        "description": "检查并收取已完成的远征。",
+        "operationId": "expedition_check_api_expedition_check_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/expedition/auto_check": {
+      "post": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Expedition Auto Check",
+        "description": "自动远征检查（挂机专用）。\n\n顺带领取任务奖励并根据调用方配置决定是否执行浴室维修。",
+        "operationId": "expedition_auto_check_api_expedition_auto_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpeditionAutoCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/build/collect": {
+      "post": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Build Collect",
+        "description": "收取已完成的建造。",
+        "operationId": "build_collect_api_build_collect_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/build/start": {
+      "post": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Build Start",
+        "description": "开始建造。",
+        "operationId": "build_start_api_build_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reward/collect": {
+      "post": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Reward Collect",
+        "description": "收取任务奖励。",
+        "operationId": "reward_collect_api_reward_collect_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cook": {
+      "post": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Cook Action",
+        "description": "食堂烹饪。",
+        "operationId": "cook_action_api_cook_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/repair/bath": {
+      "post": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Repair Bath",
+        "description": "浴室修理。",
+        "operationId": "repair_bath_api_repair_bath_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/repair/ship": {
+      "post": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Repair Ship",
+        "description": "使用浴室修理指定名称的舰船。\n\n前端泡澡修理系统调用此端点，将指定舰船送入浴室修理。\n后端会导航到浴室页面，打开选择修理 overlay，查找并点击指定舰船。",
+        "operationId": "repair_ship_api_repair_ship_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepairShipRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/destroy": {
+      "post": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Destroy Action",
+        "description": "解装/解体舰船。",
+        "operationId": "destroy_action_api_destroy_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DestroyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Health Check",
+        "description": "健康检查端点。",
+        "operationId": "health_check_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApiResponse": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "description": "是否成功"
+          },
+          "data": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data",
+            "description": "响应数据"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "消息"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "错误信息"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "success"
+        ],
+        "title": "ApiResponse",
+        "description": "通用 API 响应。"
+      },
+      "ApiResponse_IntensifySnapshotPreviewResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "description": "是否成功"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntensifySnapshotPreviewResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "响应数据"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "消息"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "错误信息"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "success"
+        ],
+        "title": "ApiResponse[IntensifySnapshotPreviewResponse]"
+      },
+      "ApiResponse_IntensifySnapshotSessionResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "description": "是否成功"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntensifySnapshotSessionResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "响应数据"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "消息"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "错误信息"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "success"
+        ],
+        "title": "ApiResponse[IntensifySnapshotSessionResponse]"
+      },
+      "ApiResponse_TaskStatusResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "description": "是否成功"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskStatusResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "响应数据"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "消息"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "错误信息"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "success"
+        ],
+        "title": "ApiResponse[TaskStatusResponse]"
+      },
+      "AutoIntensifyRequest": {
+        "properties": {
+          "material_ship_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Ship Types"
+          },
+          "max_materials": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Materials",
+            "default": 4
+          },
+          "protected_ships": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Protected Ships"
+          },
+          "reuse_target_inventory_baseline": {
+            "type": "boolean",
+            "title": "Reuse Target Inventory Baseline",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AutoIntensifyRequest",
+        "description": "Autonomous intensify policy without a caller-selected target."
+      },
+      "BuildStartRequest": {
+        "properties": {
+          "fuel": {
+            "type": "integer",
+            "title": "Fuel",
+            "default": 30
+          },
+          "ammo": {
+            "type": "integer",
+            "title": "Ammo",
+            "default": 30
+          },
+          "steel": {
+            "type": "integer",
+            "title": "Steel",
+            "default": 30
+          },
+          "bauxite": {
+            "type": "integer",
+            "title": "Bauxite",
+            "default": 30
+          },
+          "build_type": {
+            "type": "string",
+            "title": "Build Type",
+            "default": "ship"
+          },
+          "allow_fast_build": {
+            "type": "boolean",
+            "title": "Allow Fast Build",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "BuildStartRequest",
+        "description": "建造请求。"
+      },
+      "CampaignRequest": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "campaign",
+            "title": "Type",
+            "default": "campaign"
+          },
+          "campaign_name": {
+            "type": "string",
+            "title": "Campaign Name",
+            "description": "战役名称，如 '困难航母'"
+          },
+          "times": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Times",
+            "description": "执行次数",
+            "default": 1
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "campaign_name"
+        ],
+        "title": "CampaignRequest",
+        "description": "战役请求。"
+      },
+      "CombatPlanRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "计划名称",
+            "default": ""
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode",
+            "description": "战斗模式",
+            "default": "normal"
+          },
+          "chapter": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Chapter",
+            "description": "章节号",
+            "default": 1
+          },
+          "map": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Map",
+            "description": "地图号",
+            "default": 1
+          },
+          "fleet_id": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 1.0,
+            "title": "Fleet Id",
+            "description": "舰队编号",
+            "default": 1
+          },
+          "fleet": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fleet",
+            "description": "舰队成员"
+          },
+          "fleet_rules": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FleetRuleRequest"
+                    }
+                  ]
+                },
+                "type": "array",
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fleet Rules",
+            "description": "舰队槽位规则（字符串或候选规则）"
+          },
+          "repair_mode": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Repair Mode",
+            "description": "修理策略 (6个位置)"
+          },
+          "fight_condition": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Fight Condition",
+            "description": "战况选择",
+            "default": 4
+          },
+          "selected_nodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Selected Nodes",
+            "description": "白名单节点"
+          },
+          "node_defaults": {
+            "$ref": "#/components/schemas/NodeDecisionRequest",
+            "description": "默认节点决策"
+          },
+          "node_args": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NodeDecisionRequest"
+            },
+            "type": "object",
+            "title": "Node Args",
+            "description": "各节点决策"
+          },
+          "event_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Name",
+            "description": "活动名称"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CombatPlanRequest",
+        "description": "作战计划请求体。"
+      },
+      "CookRequest": {
+        "properties": {
+          "position": {
+            "type": "integer",
+            "title": "Position",
+            "default": 1
+          },
+          "force_cook": {
+            "type": "boolean",
+            "title": "Force Cook",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "CookRequest",
+        "description": "烹饪请求。"
+      },
+      "DecisiveRequest": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "decisive",
+            "title": "Type",
+            "default": "decisive"
+          },
+          "chapter": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 1.0,
+            "title": "Chapter",
+            "description": "决战章节",
+            "default": 6
+          },
+          "decisive_rounds": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Decisive Rounds",
+            "description": "决战执行轮数",
+            "default": 1
+          },
+          "use_new_fleet_change_algorithm": {
+            "type": "boolean",
+            "title": "Use New Fleet Change Algorithm",
+            "description": "决战是否使用新的换船算法；关闭时使用原有流程",
+            "default": false
+          },
+          "level1": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Level1",
+            "description": "一级舰队"
+          },
+          "level2": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Level2",
+            "description": "二级舰队"
+          },
+          "flagship_priority": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Flagship Priority",
+            "description": "旗舰优先级"
+          },
+          "use_quick_repair": {
+            "type": "boolean",
+            "title": "Use Quick Repair",
+            "description": "是否启用快修（桶修），关闭后不修理受损舰船",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DecisiveRequest",
+        "description": "决战请求。"
+      },
+      "DestroyRequest": {
+        "properties": {
+          "ship_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ship Types"
+          },
+          "remove_equipment": {
+            "type": "boolean",
+            "title": "Remove Equipment",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "DestroyRequest",
+        "description": "解装请求。"
+      },
+      "EventFightRequest": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "event_fight",
+            "title": "Type",
+            "default": "event_fight"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CombatPlanRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Id"
+          },
+          "times": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Times",
+            "default": 1
+          },
+          "gap": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Gap",
+            "default": 0.0
+          },
+          "fleet_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fleet Id",
+            "description": "覆盖舰队"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "EventFightRequest",
+        "description": "活动战请求。"
+      },
+      "ExerciseRequest": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "exercise",
+            "title": "Type",
+            "default": "exercise"
+          },
+          "fleet_id": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 1.0,
+            "title": "Fleet Id",
+            "default": 1
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ExerciseRequest",
+        "description": "演习请求。"
+      },
+      "ExpeditionAutoCheckRequest": {
+        "properties": {
+          "allow_repair": {
+            "type": "boolean",
+            "title": "Allow Repair",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "ExpeditionAutoCheckRequest",
+        "description": "自动远征检查请求。"
+      },
+      "FleetRuleRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "主选舰船名"
+          },
+          "search_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search Name",
+            "description": "选船搜索关键词（用于同名舰船区分）"
+          },
+          "ship_type": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ship Type",
+            "description": "允许的舰种列表（如 [ss, ssg]）"
+          },
+          "min_level": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Level",
+            "description": "等级下限（含）"
+          },
+          "max_level": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Level",
+            "description": "等级上限（含）"
+          },
+          "relaxed": {
+            "type": "boolean",
+            "title": "Relaxed",
+            "description": "宽松校验：舰名必须命中，等级/舰种尽力而为（识别失败或不匹配也放行）",
+            "default": false
+          },
+          "candidates": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/components/schemas/FleetShipRuleRequest"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Candidates",
+            "description": "位置级备选舰船规则（按填写顺序尝试）"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FleetRuleRequest",
+        "description": "一个槽位的主选规则及其位置级备选规则。"
+      },
+      "FleetShipRuleRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "舰船名"
+          },
+          "search_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search Name",
+            "description": "选船搜索关键词（用于同名舰船区分）"
+          },
+          "ship_type": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ship Type",
+            "description": "允许的舰种列表（如 [ss, ssg]）"
+          },
+          "min_level": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Level",
+            "description": "等级下限（含）"
+          },
+          "max_level": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Level",
+            "description": "等级上限（含）"
+          },
+          "relaxed": {
+            "type": "boolean",
+            "title": "Relaxed",
+            "description": "宽松校验：舰名必须命中，等级/舰种尽力而为（识别失败或不匹配也放行）",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "FleetShipRuleRequest",
+        "description": "一艘主选或备选舰船自己的选船规则。"
+      },
+      "FormationAction": {
+        "type": "integer",
+        "maximum": 5.0,
+        "minimum": 1.0
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "IntensifyMaterialCandidateResponse": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "identity": {
+            "type": "string",
+            "title": "Identity"
+          },
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          },
+          "contribution": {
+            "$ref": "#/components/schemas/IntensifyStatsResponse"
+          },
+          "rarity": {
+            "type": "integer",
+            "title": "Rarity"
+          },
+          "requiresConfirmation": {
+            "type": "boolean",
+            "title": "Requiresconfirmation"
+          },
+          "eligible": {
+            "type": "boolean",
+            "title": "Eligible"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ref",
+          "identity",
+          "index",
+          "contribution",
+          "rarity",
+          "requiresConfirmation",
+          "eligible",
+          "reason"
+        ],
+        "title": "IntensifyMaterialCandidateResponse",
+        "description": "One material occurrence and its read-only eligibility result."
+      },
+      "IntensifyMaterialOccurrenceResponse": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "shipId": {
+            "type": "integer",
+            "title": "Shipid"
+          },
+          "identity": {
+            "type": "string",
+            "title": "Identity"
+          },
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ref",
+          "shipId",
+          "identity",
+          "index"
+        ],
+        "title": "IntensifyMaterialOccurrenceResponse",
+        "description": "One immutable material occurrence exposed for explicit selection."
+      },
+      "IntensifyRequest": {
+        "properties": {
+          "target_ship": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Target Ship"
+          },
+          "material_ship_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Ship Types"
+          },
+          "max_materials": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Materials",
+            "default": 4
+          },
+          "protected_ships": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Protected Ships"
+          },
+          "reuse_target_inventory_baseline": {
+            "type": "boolean",
+            "title": "Reuse Target Inventory Baseline",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "target_ship"
+        ],
+        "title": "IntensifyRequest",
+        "description": "Manual intensify policy. It never carries selector refs or authorization proofs."
+      },
+      "IntensifySnapshotPreviewRequest": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Session Id"
+          },
+          "selected_target_ref": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Selected Target Ref"
+          },
+          "allowed_material_identities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Allowed Material Identities"
+          },
+          "maximum_materials": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum Materials",
+            "default": 1
+          },
+          "selected_material_refs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Selected Material Refs"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "session_id",
+          "selected_target_ref",
+          "allowed_material_identities"
+        ],
+        "title": "IntensifySnapshotPreviewRequest",
+        "description": "Read-only preview intent bound to one server-owned inventory snapshot."
+      },
+      "IntensifySnapshotPreviewResponse": {
+        "properties": {
+          "targetRevision": {
+            "type": "string",
+            "title": "Targetrevision"
+          },
+          "materialRevision": {
+            "type": "string",
+            "title": "Materialrevision"
+          },
+          "executionPath": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "direct",
+                  "confirmation_required"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Executionpath"
+          },
+          "executable": {
+            "type": "boolean",
+            "const": false,
+            "title": "Executable"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/IntensifyTargetCandidateResponse"
+            },
+            "type": "array",
+            "title": "Targets"
+          },
+          "materials": {
+            "items": {
+              "$ref": "#/components/schemas/IntensifyMaterialCandidateResponse"
+            },
+            "type": "array",
+            "title": "Materials"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "targetRevision",
+          "materialRevision",
+          "executionPath",
+          "executable",
+          "targets",
+          "materials"
+        ],
+        "title": "IntensifySnapshotPreviewResponse",
+        "description": "Non-executable projection for one exact target selection."
+      },
+      "IntensifySnapshotSessionResponse": {
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "title": "Sessionid"
+          },
+          "createdAt": {
+            "type": "string",
+            "title": "Createdat"
+          },
+          "expiresAt": {
+            "type": "string",
+            "title": "Expiresat"
+          },
+          "targetTotal": {
+            "type": "integer",
+            "title": "Targettotal"
+          },
+          "targetRevision": {
+            "type": "string",
+            "title": "Targetrevision"
+          },
+          "materialTotal": {
+            "type": "integer",
+            "title": "Materialtotal"
+          },
+          "materialViewportCount": {
+            "type": "integer",
+            "title": "Materialviewportcount"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/IntensifyTargetOccurrenceResponse"
+            },
+            "type": "array",
+            "title": "Targets"
+          },
+          "materials": {
+            "items": {
+              "$ref": "#/components/schemas/IntensifyMaterialOccurrenceResponse"
+            },
+            "type": "array",
+            "title": "Materials"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sessionId",
+          "createdAt",
+          "expiresAt",
+          "targetTotal",
+          "targetRevision",
+          "materialTotal",
+          "materialViewportCount",
+          "targets",
+          "materials"
+        ],
+        "title": "IntensifySnapshotSessionResponse",
+        "description": "Read-only paired inventory session returned by the snapshot scan."
+      },
+      "IntensifyStatsResponse": {
+        "properties": {
+          "firepower": {
+            "type": "integer",
+            "title": "Firepower"
+          },
+          "torpedo": {
+            "type": "integer",
+            "title": "Torpedo"
+          },
+          "armor": {
+            "type": "integer",
+            "title": "Armor"
+          },
+          "antiAir": {
+            "type": "integer",
+            "title": "Antiair"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "firepower",
+          "torpedo",
+          "armor",
+          "antiAir"
+        ],
+        "title": "IntensifyStatsResponse",
+        "description": "One public intensify stat vector."
+      },
+      "IntensifyTargetCandidateResponse": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "shipId": {
+            "type": "integer",
+            "title": "Shipid"
+          },
+          "identity": {
+            "type": "string",
+            "title": "Identity"
+          },
+          "occurrence": {
+            "type": "integer",
+            "title": "Occurrence"
+          },
+          "current": {
+            "$ref": "#/components/schemas/IntensifyStatsResponse"
+          },
+          "maximum": {
+            "$ref": "#/components/schemas/IntensifyStatsResponse"
+          },
+          "deficit": {
+            "$ref": "#/components/schemas/IntensifyStatsResponse"
+          },
+          "projectedGains": {
+            "$ref": "#/components/schemas/IntensifyStatsResponse"
+          },
+          "projected": {
+            "$ref": "#/components/schemas/IntensifyStatsResponse"
+          },
+          "needsIntensify": {
+            "type": "boolean",
+            "title": "Needsintensify"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ref",
+          "shipId",
+          "identity",
+          "occurrence",
+          "current",
+          "maximum",
+          "deficit",
+          "projectedGains",
+          "projected",
+          "needsIntensify"
+        ],
+        "title": "IntensifyTargetCandidateResponse",
+        "description": "Selected target occurrence with read-only projection data."
+      },
+      "IntensifyTargetOccurrenceResponse": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "shipId": {
+            "type": "integer",
+            "title": "Shipid"
+          },
+          "identity": {
+            "type": "string",
+            "title": "Identity"
+          },
+          "occurrence": {
+            "type": "integer",
+            "title": "Occurrence"
+          },
+          "current": {
+            "$ref": "#/components/schemas/IntensifyStatsResponse"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ref",
+          "shipId",
+          "identity",
+          "occurrence",
+          "current"
+        ],
+        "title": "IntensifyTargetOccurrenceResponse",
+        "description": "One immutable target occurrence exposed for explicit selection."
+      },
+      "NodeDecisionRequest": {
+        "properties": {
+          "formation": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Formation",
+            "description": "阵型 (1-5)",
+            "default": 2
+          },
+          "night": {
+            "type": "boolean",
+            "title": "Night",
+            "description": "是否夜战",
+            "default": false
+          },
+          "proceed": {
+            "type": "boolean",
+            "title": "Proceed",
+            "description": "是否前进",
+            "default": true
+          },
+          "proceed_stop": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Proceed Stop",
+            "description": "停止前进条件 (6个位置)"
+          },
+          "detour": {
+            "type": "boolean",
+            "title": "Detour",
+            "description": "是否迂回",
+            "default": false
+          },
+          "long_missile_support": {
+            "type": "boolean",
+            "title": "Long Missile Support",
+            "description": "是否开启远程导弹支援",
+            "default": false
+          },
+          "SL_when_detour_fails": {
+            "type": "boolean",
+            "title": "Sl When Detour Fails",
+            "description": "迂回失败时是否 SL",
+            "default": true
+          },
+          "enemy_rules": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RuleSpec"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enemy Rules",
+            "description": "索敌规则"
+          },
+          "enemy_formation_rules": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RuleSpec"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enemy Formation Rules",
+            "description": "敌方阵型规则"
+          },
+          "SL_when_spot_enemy_fails": {
+            "type": "boolean",
+            "title": "Sl When Spot Enemy Fails",
+            "description": "索敌失败时是否 SL",
+            "default": false
+          },
+          "SL_when_enter_fight": {
+            "type": "boolean",
+            "title": "Sl When Enter Fight",
+            "description": "进入战斗时是否 SL",
+            "default": false
+          },
+          "formation_when_spot_enemy_fails": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formation When Spot Enemy Fails",
+            "description": "索敌失败时使用的替代阵型"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "NodeDecisionRequest",
+        "description": "单个地图节点的战术决策。"
+      },
+      "NormalFightRequest": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "normal_fight",
+            "title": "Type",
+            "default": "normal_fight"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CombatPlanRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "作战计划 (与 plan_id 二选一)"
+          },
+          "plan_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Id",
+            "description": "计划名称或 YAML 文件路径"
+          },
+          "times": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Times",
+            "description": "执行次数",
+            "default": 1
+          },
+          "gap": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Gap",
+            "description": "间隔时间(秒)",
+            "default": 0.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "NormalFightRequest",
+        "description": "常规战请求。"
+      },
+      "RepairShipRequest": {
+        "properties": {
+          "ship_name": {
+            "type": "string",
+            "title": "Ship Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ship_name"
+        ],
+        "title": "RepairShipRequest",
+        "description": "按舰船名泡澡修理请求。"
+      },
+      "RoundResult": {
+        "properties": {
+          "round": {
+            "type": "integer",
+            "title": "Round",
+            "description": "轮次"
+          },
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "description": "本轮是否成功"
+          },
+          "nodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Nodes",
+            "description": "经过的节点"
+          },
+          "mvp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mvp",
+            "description": "MVP 舰船"
+          },
+          "ship_damage": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Ship Damage",
+            "description": "舰船破损状态"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade",
+            "description": "战果等级"
+          },
+          "node_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Count",
+            "description": "经过的节点数量"
+          },
+          "enemies": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enemies",
+            "description": "各节点敌舰"
+          },
+          "events": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Events",
+            "description": "战斗事件"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result",
+            "description": "任务专用结果"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "本轮错误信息"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "round",
+          "success"
+        ],
+        "title": "RoundResult",
+        "description": "单轮战斗结果。"
+      },
+      "RuleSpec": {
+        "prefixItems": [
+          {
+            "type": "string"
+          },
+          {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "retreat",
+                  "detour"
+                ]
+              },
+              {
+                "$ref": "#/components/schemas/FormationAction"
+              }
+            ]
+          }
+        ],
+        "type": "array",
+        "maxItems": 2,
+        "minItems": 2
+      },
+      "SystemStartRequest": {
+        "properties": {
+          "config_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Path"
+          }
+        },
+        "type": "object",
+        "title": "SystemStartRequest",
+        "description": "系统启动请求。"
+      },
+      "TaskProgress": {
+        "properties": {
+          "current": {
+            "type": "integer",
+            "title": "Current",
+            "description": "当前轮次",
+            "default": 0
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "总轮次",
+            "default": 0
+          },
+          "node": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node",
+            "description": "当前节点"
+          }
+        },
+        "type": "object",
+        "title": "TaskProgress",
+        "description": "任务进度。"
+      },
+      "TaskResult": {
+        "properties": {
+          "total_runs": {
+            "type": "integer",
+            "title": "Total Runs",
+            "description": "总执行次数",
+            "default": 0
+          },
+          "success_runs": {
+            "type": "integer",
+            "title": "Success Runs",
+            "description": "成功次数",
+            "default": 0
+          },
+          "details": {
+            "items": {
+              "$ref": "#/components/schemas/RoundResult"
+            },
+            "type": "array",
+            "title": "Details",
+            "description": "各轮详情"
+          }
+        },
+        "type": "object",
+        "title": "TaskResult",
+        "description": "任务完整结果。"
+      },
+      "TaskStatusEnum": {
+        "type": "string",
+        "enum": [
+          "idle",
+          "running",
+          "completed",
+          "failed",
+          "stopped"
+        ],
+        "title": "TaskStatusEnum",
+        "description": "任务状态。"
+      },
+      "TaskStatusResponse": {
+        "properties": {
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id",
+            "description": "任务ID"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatusEnum",
+            "description": "任务状态",
+            "default": "idle"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskProgress"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "进度"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "结果"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "错误信息"
+          }
+        },
+        "type": "object",
+        "title": "TaskStatusResponse",
+        "description": "任务状态响应。"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

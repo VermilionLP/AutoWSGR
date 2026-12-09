@@ -21,6 +21,7 @@ npm start
 |---|---|
 | `src/view/html/**/*.html` | `src/view/index.html` |
 | `src/view/styles/**/*.scss` | `src/view/styles/styles.css` |
+| `../autowsgr/data/map/**` | `resource/maps/**`（`npm run sync:maps`） |
 | `electron/**/*.ts`、`src/**/*.ts` | `dist/**` |
 | 编译后的 Renderer 模块 | `dist/renderer.bundle.js` |
 
@@ -61,8 +62,9 @@ include。`--check` 只检查生成文件是否过期。
 | `npm run dist` | 准备 Python/ADB 并生成稳定版 NSIS 安装包 |
 | `npm run prepare-python` | 下载便携 Python |
 | `npm run prepare-adb` | 下载 ADB |
-| `npm run check:fleet-types` | 校验 22 舰种快照 |
-| `npm run check:maps` | 校验地图资源同步 |
+| `npm run check:fleet-types` | 校验 22 舰种快照（默认使用仓库根目录 `.venv`） |
+| `npm run sync:maps` | 从 `../autowsgr/data/map` 重新生成 `resource/maps` |
+| `npm run check:maps` | 校验地图资源与后端数据一致 |
 
 ## 测试布局
 

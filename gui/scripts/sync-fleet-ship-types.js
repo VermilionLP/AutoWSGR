@@ -19,6 +19,10 @@ const outputPath = path.join(
 function exportContract() {
   const candidates = [
     process.env.AUTOWSGR_PYTHON,
+    // 合并仓库后后端虚拟环境位于仓库根目录（uv sync）
+    process.platform === 'win32'
+      ? path.join(projectRoot, '..', '.venv', 'Scripts', 'python.exe')
+      : path.join(projectRoot, '..', '.venv', 'bin', 'python'),
     path.join(projectRoot, 'python', 'python.exe'),
     process.platform === 'win32' ? 'python' : 'python3',
   ].filter(Boolean);

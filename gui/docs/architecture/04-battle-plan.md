@@ -78,8 +78,18 @@ getNodeArgs(nodeId: string): NodeArgs {
 `controller/plan/rendering.ts` 将地图、PlanModel 和节点编辑状态组合成
 `PlanPreviewViewObject`。
 
-`MapView` 只渲染节点、连线和选择意图，不决定后端执行参数。地图同步由
-`scripts/sync-map-resources.js` 负责，修改资源后运行 `npm run check:maps`。
+`MapView` 只渲染节点、连线和选择意图，不决定后端执行参数。
+
+`resource/maps/` 是由 `scripts/sync-map-resources.js` 从仓库根目录
+`autowsgr/data/map/` 生成并提交的资源，不手工修改；修改后端地图后运行
+`npm run sync:maps`，CI 以 `npm run check:maps` 检查是否最新。
+
+- 后端有 JSON 地图（含 `type`、`detour`、`night`）时以后端为准，节点类型按
+  `NULL→Start`、`FIGHT→Normal`、`BOSS→Boss`、`LITTLE_BOSS→Suppress`、
+  `REWARD→Resource`、`LOSS→Penalty`、`AIR_ATTACK→Aerial`、
+  `SPECIAL_POINT→Hard` 转换。
+- 后端只有旧 YAML（仅坐标和连线）时，保留已提交 GUI 文件中的节点类型、迂回
+  和夜战标注；这些标注目前只存在于 GUI 资源中。
 
 无效空地图数据不能覆盖已有有效快照。
 

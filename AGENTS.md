@@ -41,6 +41,14 @@ pre-commit run --all-files
 pytest
 ```
 
+## 前后端契约
+
+- `contracts/openapi.json` 是后端 HTTP API 的快照，GUI（`gui/`）以它为契约来源。修改
+  `autowsgr/server/` 的路由或模型后运行 `python tools/export_openapi.py` 并提交结果；
+  `testing/server/test_openapi_snapshot.py` 会在快照过期时失败。
+- 修改 `autowsgr/data/map/` 后，在 `gui/` 运行 `npm run sync:maps` 并提交
+  `gui/resource/maps/` 的变化；CI 以 `npm run check:maps` 检查。
+
 ## 约定式提交（Conventional Commits）
 
 提交信息格式：

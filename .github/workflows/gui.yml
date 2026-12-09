@@ -1,5 +1,7 @@
 # GUI 检查 — 原 AutoWSGR-GUI 的 pull-request-checks，合并入主仓库后改为
 # 直接对本仓库的后端做契约测试，不再另行 checkout 外部 AutoWSGR。
+# 地图资源由 gui/scripts/sync-map-resources.js 从 autowsgr/data/map 生成；
+# OpenAPI 快照 contracts/openapi.json 由 Pytest 工作流中的快照测试把关。
 name: GUI
 
 on:
@@ -53,6 +55,9 @@ jobs:
 
       - name: Test build gate
         run: npm run test:build
+
+      - name: Check map resources match backend data
+        run: npm run check:maps
 
       - name: Test scheduler domain
         run: node scripts/tests/test-scheduler-domain.mjs
