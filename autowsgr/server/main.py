@@ -21,6 +21,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import threading
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -60,6 +61,23 @@ def get_context() -> Any:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 
+def _preload_ocr_dependencies() -> None:
+    """后台预先导入 easyocr / torch (约 7 秒)。
+
+    OCR 模块已改为按需导入, HTTP 服务不必等它; 这里趁 GUI 连接、连接模拟器的
+    空档在后台线程先导入, 真正创建 OCR 引擎时就不用再等。导入失败不影响服务,
+    创建引擎时会再次导入并报告错误。
+    """
+
+    def _run() -> None:
+        try:
+            import easyocr  # noqa: F401
+        except Exception as exc:
+            _log.debug('[Server] 预加载 OCR 依赖失败: {}', exc)
+
+    threading.Thread(target=_run, name='ocr-preload', daemon=True).start()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):  # noqa: ARG001
     """应用生命周期管理。"""
@@ -71,6 +89,7 @@ async def lifespan(app: FastAPI):  # noqa: ARG001
     scheduler_service.events.bind_loop(loop)
     log_sink_id = scheduler_service.install_log_sink()
     _log.info('[Server] HTTP Server 已启动')
+    _preload_ocr_dependencies()
 
     yield
 
