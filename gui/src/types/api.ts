@@ -96,6 +96,10 @@ export interface GameContextData {
   current_page: string | null;
   resources?: ResourcesData;
   fleets?: FleetData[];
+  /** 最近一次出击的舰队编号；从未出击为 null。 */
+  active_fleet_id?: number | null;
+  /** 出击舰队编成或血量最近一次更新的 Unix 时间（秒）；从未出击为 0。 */
+  active_fleet_updated_at?: number;
   expeditions?: ExpeditionQueueData;
   build_queue?: BuildQueueData;
 }

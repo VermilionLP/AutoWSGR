@@ -1696,6 +1696,89 @@ input[type=checkbox]:focus-visible {
   line-height: 1.3;
 }
 
+/* 实时状态：等级角标 + 三档血条（正常 / 中破 / 大破） */
+.current-fleet-card[data-damage] .fleet-ship-name {
+  bottom: 14px;
+}
+
+.current-fleet-level {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  padding: 0 4px;
+  border-radius: 3px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.6);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.current-fleet-hp {
+  position: absolute;
+  right: 4%;
+  bottom: 4px;
+  left: 4%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.65);
+}
+
+.current-fleet-hp-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--success);
+  transition: width 0.4s ease, background-color 0.4s ease;
+}
+
+.current-fleet-hp[data-damage=moderate] .current-fleet-hp-fill {
+  width: 50%;
+  background: var(--warning);
+}
+
+.current-fleet-hp[data-damage=severe] .current-fleet-hp-fill {
+  width: 22%;
+  background: var(--danger);
+}
+
+.current-fleet-hp-label {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: none;
+  padding: 0 5px;
+  border-radius: 3px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.current-fleet-card[data-damage=moderate] .current-fleet-hp-label {
+  display: block;
+  background: color-mix(in srgb, var(--warning) 85%, #000);
+}
+
+.current-fleet-card[data-damage=severe] {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger);
+}
+
+.current-fleet-card[data-damage=severe] .current-fleet-hp-label {
+  display: block;
+  background: color-mix(in srgb, var(--danger) 85%, #000);
+}
+
+/* 中破 / 大破时右上角显示状态标签，舰种图标让位 */
+.current-fleet-card[data-damage=moderate] .fleet-ship-type-icon,
+.current-fleet-card[data-damage=severe] .fleet-ship-type-icon {
+  display: none;
+}
+
 .current-fleet-card-unknown {
   position: absolute;
   right: 5%;

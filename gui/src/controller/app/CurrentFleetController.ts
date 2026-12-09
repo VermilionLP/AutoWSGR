@@ -11,6 +11,7 @@ import type {
   SchedulerTaskRequest,
 } from '../../types/scheduler.js';
 import type { CurrentFleetShipVO } from '../../types/view.js';
+import type { LiveFleetShip } from './LiveFleetPoller.js';
 
 export type CurrentFleetRepository = Pick<
   FleetPlannerRepository,
@@ -112,20 +113,42 @@ export class CurrentFleetController {
     return this.loading;
   }
 
-  resolve(request: SchedulerTaskRequest): CurrentFleetShipVO[] {
-    return requestedFleet(request).map(preview => {
-      const ship = findShipLibraryShip(this.manifest?.ships ?? [], {
-        name: preview.name,
-        searchName: preview.searchName,
-        allowBaseNameFallback: true,
+  /**
+   * 有实时舰队（已出击）时以它为准，舰名缺失的位置用计划里同位置的舰名补；
+   * 还没出击时展示计划里的舰队。
+   */
+  resolve(
+    request: SchedulerTaskRequest,
+    live: readonly LiveFleetShip[] | null = null,
+  ): CurrentFleetShipVO[] {
+    const planned = requestedFleet(request);
+    if (live && live.length > 0) {
+      return live.map((liveShip, index) => {
+        const name = liveShip.name || planned[index]?.name || '';
+        const searchName = liveShip.name ? undefined : planned[index]?.searchName;
+        return {
+          ...this.lookup(name, searchName),
+          ...(liveShip.level > 0 ? { level: liveShip.level } : {}),
+          damage: liveShip.damage,
+        };
       });
-      return {
-        name: preview.name,
-        ship,
-        shipTypeLabel: ship
-          ? this.manifest?.labels.ship_types[ship.ship_type] ?? ship.ship_type
-          : undefined,
-      };
+    }
+    return planned.map(preview => this.lookup(preview.name, preview.searchName));
+  }
+
+  private lookup(name: string, searchName?: string): CurrentFleetShipVO {
+    if (!name) return { name: '' };
+    const ship = findShipLibraryShip(this.manifest?.ships ?? [], {
+      name,
+      searchName,
+      allowBaseNameFallback: true,
     });
+    return {
+      name,
+      ship,
+      shipTypeLabel: ship
+        ? this.manifest?.labels.ship_types[ship.ship_type] ?? ship.ship_type
+        : undefined,
+    };
   }
 }

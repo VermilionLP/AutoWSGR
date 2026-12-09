@@ -50,6 +50,7 @@ import type { ErrorAction } from '../../shared/errorHints.js';
 import { AutomationSync } from './AutomationSync';
 import { ConfigController } from './ConfigController';
 import { CurrentFleetController } from './CurrentFleetController';
+import { LiveFleetPoller } from './LiveFleetPoller';
 import { NavigationController } from './NavigationController';
 import { OperationsController } from './OperationsController';
 import { SettingsController } from './SettingsController';
@@ -60,6 +61,7 @@ export class AppController {
   private planView: PlanPreviewView;
   private fleetPlannerCtrl: FleetPlannerController;
   private currentFleetCtrl: CurrentFleetController;
+  private liveFleet: LiveFleetPoller;
   private configView: ConfigView;
   private taskGroupView: TaskGroupView;
   private setupView: SetupWizardView;
@@ -118,6 +120,7 @@ export class AppController {
     }
     this.api = new ApiClient(`http://localhost:${port}`);
     this.scheduler = new Scheduler(this.api);
+    this.liveFleet = new LiveFleetPoller(this.api, () => this.renderMain());
     this.navigationCtrl = new NavigationController({
       loadFleetPlanner: () => this.fleetPlannerCtrl.load(),
       ensureDefaultPlan: () => this.planCtrl.ensureDefaultPlan(),
@@ -357,6 +360,7 @@ export class AppController {
 
     this.mainView.onBeforeUnload = () => {
       this.schedulerBinder.dispose();
+      this.liveFleet.dispose();
       this.desktop.dispose();
       this.automationSync.dispose();
       this.fleetPlannerCtrl.dispose();
@@ -543,10 +547,11 @@ export class AppController {
   private renderMain(): void {
     const running = this.scheduler.currentRunningTask;
     const runtime = this.schedulerBinder.runtimeState;
+    this.liveFleet.sync(running?.id ?? null);
     const state: RenderingState = {
       scheduler: this.scheduler,
       currentFleet: running
-        ? this.currentFleetCtrl.resolve(running.request)
+        ? this.currentFleetCtrl.resolve(running.request, this.liveFleet.current)
         : [],
       currentProgress: runtime.currentProgress,
       trackedLoot: runtime.trackedLoot,

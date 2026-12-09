@@ -1,7 +1,13 @@
 /** 渲染当前舰队舰船、等级和损伤状态预览。 */
 import type { DailySortieStatsSnapshot } from '../../types/statistics.js';
-import type { CurrentFleetShipVO } from '../../types/view.js';
+import type { CurrentFleetShipVO, FleetShipDamage } from '../../types/view.js';
 import { createShipArtwork } from '../plan/ShipArtwork';
+
+const DAMAGE_LABELS: Record<FleetShipDamage, string> = {
+  normal: '正常',
+  moderate: '中破',
+  severe: '大破',
+};
 
 function formatCount(count: number, limit?: number): string {
   if (count === 0) return '-';
@@ -78,7 +84,7 @@ export class FleetPreviewView {
     this.currentStats = stats;
     this.renderStats(stats);
     this.currentShips = ships
-      .filter(ship => Boolean(ship.name))
+      .filter(ship => Boolean(ship.name) || ship.damage !== undefined)
       .slice(0, 6);
     const hasFleet = this.currentShips.length > 0;
     this.grid.hidden = !hasFleet;
@@ -161,6 +167,8 @@ export class FleetPreviewView {
         ship.ship?.id ?? '',
         ship.ship?.portraitUrl ?? '',
         ship.shipTypeLabel ?? '',
+        ship.level ?? '',
+        ship.damage ?? '',
       ].join('\u0001'))
       .join('\u0000');
     if (signature === this.renderedSignature) return;
@@ -178,9 +186,16 @@ export class FleetPreviewView {
   ): HTMLElement {
     const card = document.createElement('div');
     card.className = 'current-fleet-card';
-    card.title = preview.name;
+    const displayName = preview.name || `${index + 1} 号位`;
+    const details = [
+      displayName,
+      preview.level ? `Lv.${preview.level}` : '',
+      preview.damage ? DAMAGE_LABELS[preview.damage] : '',
+    ].filter(Boolean).join(' · ');
+    card.title = details;
     card.setAttribute('role', 'listitem');
-    card.setAttribute('aria-label', `位置 ${index + 1}：${preview.name}`);
+    card.setAttribute('aria-label', `位置 ${index + 1}：${details}`);
+    if (preview.damage) card.dataset['damage'] = preview.damage;
 
     const ship = preview.ship;
     if (ship) {
@@ -192,8 +207,27 @@ export class FleetPreviewView {
     } else {
       const unknown = document.createElement('span');
       unknown.className = 'current-fleet-card-unknown';
-      unknown.textContent = preview.name;
+      unknown.textContent = displayName;
       card.append(unknown);
+    }
+
+    if (preview.level) {
+      const level = document.createElement('span');
+      level.className = 'current-fleet-level';
+      level.textContent = `Lv.${preview.level}`;
+      card.append(level);
+    }
+    if (preview.damage) {
+      const hp = document.createElement('div');
+      hp.className = 'current-fleet-hp';
+      hp.dataset['damage'] = preview.damage;
+      const fill = document.createElement('span');
+      fill.className = 'current-fleet-hp-fill';
+      hp.append(fill);
+      const label = document.createElement('span');
+      label.className = 'current-fleet-hp-label';
+      label.textContent = DAMAGE_LABELS[preview.damage];
+      card.append(hp, label);
     }
     return card;
   }

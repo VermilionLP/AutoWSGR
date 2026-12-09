@@ -121,6 +121,14 @@ class GameContext:
     daily_overlay_date: date | None = None
     """最近一次完成主页面浮层处理的日期 (时间戳 gate: 每日 0 点后首次处理, 跨日失效)。"""
 
+    active_fleet_id: int | None = None
+    """最近一次出击的舰队编号 (由 :meth:`sync_before_combat` 设置)。
+
+    GUI 用它在总览页展示出击舰队的实时血量。
+    """
+    active_fleet_updated_at: float = 0.0
+    """出击舰队编成或血量最近一次更新的时间 (``time.time()``)；从未出击为 0。"""
+
     active_fight_tasks: int = 0
     """当前正在执行的战斗任务数。由 TaskScheduler 维护，用于判断是否可以安全执行浴室维修等会占用舰队的操作。"""
 
@@ -180,6 +188,9 @@ class GameContext:
             self.dropped_ship_count = ship_acquired_count
             _log.debug('[Context] 今日舰船数: {}', ship_acquired_count)
 
+        self.active_fleet_id = fleet_id
+        self.active_fleet_updated_at = time.time()
+
         # 同步出击舰队信息
         if ships is not None:
             fleet = self.fleet(fleet_id)
@@ -195,6 +206,20 @@ class GameContext:
                 fleet_id,
                 ', '.join(f'{s.name or "?"} Lv.{s.level}' for s in ships),
             )
+
+    def update_active_fleet_damage(self, ship_stats: list[ShipDamageState]) -> None:
+        """单场战斗结算后立即更新出击舰队血量 (0-indexed 槽位)。
+
+        :meth:`sync_after_combat` 只在整次出击结束后同步；这里让多节点出击的
+        每一战都能反映到上下文, 供 GUI 实时展示。
+        """
+        if self.active_fleet_id is None:
+            return
+        fleet = self.fleet(self.active_fleet_id)
+        for i, ship in enumerate(fleet.ships):
+            if i < len(ship_stats) and ship_stats[i] != ShipDamageState.NO_SHIP:
+                ship.damage_state = ship_stats[i]
+        self.active_fleet_updated_at = time.time()
 
     def sync_after_combat(
         self,

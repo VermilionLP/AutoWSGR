@@ -80,6 +80,8 @@ async def game_context_info() -> ApiResponse:
             'current_page': ctx.current_page,
             'resources': serialize_resources(ctx.resources),
             'fleets': [serialize_fleet(f) for f in ctx.fleets],
+            'active_fleet_id': ctx.active_fleet_id,
+            'active_fleet_updated_at': ctx.active_fleet_updated_at,
             'expeditions': serialize_expedition_queue(ctx.expeditions),
             'build_queue': serialize_build_queue(ctx.build_queue),
         },

@@ -119,10 +119,17 @@ export type AppStatus =
   | 'error'
   | 'not_connected';
 
+/** 后端三档血量状态：正常（绿）/ 中破（黄）/ 大破（红）。 */
+export type FleetShipDamage = 'normal' | 'moderate' | 'severe';
+
 export interface CurrentFleetShipVO {
+  /** 舰名；战役等无法识别舰名的出击为空字符串。 */
   readonly name: string;
   readonly ship?: ShipLibraryShip;
   readonly shipTypeLabel?: string;
+  /** 以下两项来自后端实时舰队状态，只有出击后才有。 */
+  readonly level?: number;
+  readonly damage?: FleetShipDamage;
 }
 
 export interface MainViewObject {
