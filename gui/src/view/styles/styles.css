@@ -503,9 +503,15 @@ textarea {
 
 .modal-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
   margin-top: 20px;
+}
+
+/* 多个操作按钮（如错误提示）时换行排列，按钮文字不折行。 */
+.modal-actions .btn {
+  white-space: nowrap;
 }
 
 @keyframes floating-backdrop-in {
