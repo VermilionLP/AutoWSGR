@@ -233,7 +233,15 @@ export class AppController {
       plansDir: '',
       renderMain: () => this.renderMain(),
       switchPage: (p) => this.navigationCtrl.switchPage(p, p === 'plan' ? 'scheme' : undefined),
+      openFleetPlannerForPlan: (planName) => {
+        void this.navigationCtrl.switchPage('plan', 'fleet')
+          .then(() => this.fleetPlannerCtrl.beginDraftForPlan(planName));
+      },
     });
+    this.fleetPlannerCtrl.onPlanLinkSaved = async (plan) => {
+      await this.planCtrl.addSavedTeamPlanToCurrentPlan(plan.name);
+      await this.navigationCtrl.switchPage('plan', 'scheme');
+    };
     this.fleetPlannerCtrl.onOpenBattlePlan = async (file, source) => {
       await this.planCtrl.openManagedPlan(file, source);
     };

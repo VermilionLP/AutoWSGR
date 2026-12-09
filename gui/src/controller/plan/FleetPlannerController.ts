@@ -65,6 +65,9 @@ const GALLERY_STATE_STORAGE_KEY = 'fleetPlannerGalleryState';
 
 export class FleetPlannerController {
   private draft = createFleetDraft();
+  /** 正在为哪个出征计划新建舰队（null 表示普通编辑）。 */
+  private pendingPlanLink: string | null = null;
+  private planLinkSavedHandler: ((plan: UserTeamPlan) => Promise<void> | void) | null = null;
   private savedDraftSnapshot = fleetDraftSnapshot(this.draft);
   private readonly view: FleetPlannerView;
   private readonly planManagementCtrl: PlanManagementController;
@@ -125,6 +128,7 @@ export class FleetPlannerController {
         this.savedDraftSnapshot,
       ),
     });
+    this.view.onCancelPlanLink = () => this.clearPlanLink();
     this.planManagementCtrl = new PlanManagementController(repository);
     this.planManagementCtrl.onOpenTeamPlan = (
       file,
@@ -138,6 +142,24 @@ export class FleetPlannerController {
     ) | null,
   ) {
     this.planManagementCtrl.onOpenBattlePlan = handler;
+  }
+
+  /** 从出征计划发起的新建：保存成功后回调，由调用方把舰队加入计划并跳回。 */
+  set onPlanLinkSaved(handler: ((plan: UserTeamPlan) => Promise<void> | void) | null) {
+    this.planLinkSavedHandler = handler;
+  }
+
+  /** 为出征计划新建舰队：清空草稿并显示“保存后自动加入计划”的提示。 */
+  async beginDraftForPlan(planName: string): Promise<boolean> {
+    if (!await this.view.newTeamPlan()) return false;
+    this.pendingPlanLink = planName;
+    this.view.showPlanLinkBanner(`正在为出征计划「${planName}」新建舰队：保存后会自动加入该计划并返回。`);
+    return true;
+  }
+
+  private clearPlanLink(): void {
+    this.pendingPlanLink = null;
+    this.view.showPlanLinkBanner(null);
   }
 
   set onTeamPlanSaved(
@@ -297,6 +319,10 @@ export class FleetPlannerController {
         result.renamedFrom ?? null,
         savedPlan,
       );
+      if (this.pendingPlanLink !== null) {
+        this.clearPlanLink();
+        await this.planLinkSavedHandler?.(savedPlan);
+      }
       await this.planManagementCtrl.load();
     } catch (error) {
       await this.view.showTeamPlanSaveError(

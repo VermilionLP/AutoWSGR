@@ -93,6 +93,11 @@ export class PlanFleetPresetController {
     }
   }
 
+  /** 按名称查找用户舰队方案在目录中的 ID（用于新建后自动加入计划）。 */
+  findUserPresetId(name: string): string | null {
+    return this.records.find(item => item.source === 'user' && item.preset.name === name)?.id ?? null;
+  }
+
   appendPreset(
     selected: readonly FleetPreset[],
     planId: string,

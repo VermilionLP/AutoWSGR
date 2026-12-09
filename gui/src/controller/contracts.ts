@@ -41,6 +41,8 @@ export interface PlanHost {
   plansDir: string;
   renderMain(): void;
   switchPage(page: string): void;
+  /** 跳到舰队规划为当前计划新建舰队，保存后自动加入计划。 */
+  openFleetPlannerForPlan(planName: string): void;
 }
 
 export interface StartupHost {

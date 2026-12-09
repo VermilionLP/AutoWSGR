@@ -50,6 +50,7 @@ import {
   type PlanFleetPresetRepository,
 } from './PlanFleetPresetController.js';
 import { initialSelectedNodesForNewPlan } from './selectedNodes';
+import { validateCombatPlan } from './planValidation';
 import type { PlanHost } from '../contracts.js';
 
 export class PlanController {
@@ -211,6 +212,11 @@ export class PlanController {
     this.planView.onNewPlan = () => void this.newPlan();
     this.planView.onLoadPlan = () => void this.loadPlan();
     this.planView.onSavePlan = () => void this.savePlan();
+    this.planView.onNewFleetForPlan = () => {
+      if (!this.currentPlan) return;
+      const name = this.normalizePlanName(this.planView.getPresetName()) || this.currentPlan.mapName;
+      this.host.openFleetPlannerForPlan(name);
+    };
     this.battlePlanLoader.bindActions();
 
     // 节点编辑
@@ -276,6 +282,7 @@ export class PlanController {
       } else if (field === 'collect_result_info') {
         this.currentPlan.data.collect_result_info = value as boolean;
       }
+      if (field === 'fleet_id') this.renderValidation();
     };
 
     this.planView.onAddFleetPreset = (planId) => {
@@ -336,6 +343,39 @@ export class PlanController {
         this.currentPlan.data.fleet_presets ?? [],
       ),
     );
+    this.renderValidation();
+  }
+
+  /** 编辑期校验：每次计划、地图或编队变化后刷新提示。 */
+  private currentIssues() {
+    if (!this.currentPlan) return [];
+    return validateCombatPlan(
+      this.currentPlan,
+      this.currentMapData,
+      this.fleetPresetController.toViewObject(this.currentPlan.data.fleet_presets ?? []).bindings,
+    );
+  }
+
+  private renderValidation(): void {
+    this.planView.renderValidation(this.currentIssues());
+  }
+
+  /** 舰队规划页为本计划新建的舰队保存后，加入当前计划。 */
+  async addSavedTeamPlanToCurrentPlan(name: string): Promise<void> {
+    if (!this.currentPlan) return;
+    const id = this.fleetPresetController.findUserPresetId(name);
+    if (!id) {
+      await this.fleetPresetController.load();
+    }
+    const planId = id ?? this.fleetPresetController.findUserPresetId(name);
+    if (!planId) return;
+    const presets = this.fleetPresetController.appendPreset(
+      this.currentPlan.data.fleet_presets ?? [],
+      planId,
+    );
+    if (presets) this.applyFleetPresets(presets);
+    this.renderPlanPreview();
+    this.renderFleetPresetSelector();
   }
 
   private refreshFleetPresetCatalog(): void {
@@ -485,6 +525,14 @@ export class PlanController {
       await showAlert('保存失败', '请先填写预设名称');
       return false;
     }
+    const errors = this.currentIssues().filter(issue => issue.level === 'error');
+    if (errors.length > 0) {
+      const proceed = await showConfirm(
+        '计划还有问题',
+        `${errors.map(issue => `• ${issue.message}`).join('\n')}\n\n这些问题会导致运行失败。仍然保存吗？`,
+      );
+      if (!proceed) return false;
+    }
 
     try {
       const content = this.currentPlan.toYaml();
@@ -601,6 +649,7 @@ export class PlanController {
     this.planView.render(vo);
     this.planView.setPresetName(this.planPresetName);
     this.planView.showPlanView();
+    this.renderValidation();
   }
 
   async ensureDefaultPlan(): Promise<void> {

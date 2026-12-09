@@ -70,6 +70,9 @@ jobs:
       - name: Test diagnostics bundle
         run: node scripts/tests/test-diagnostics.js
 
+      - name: Test plan validation
+        run: node scripts/tests/test-plan-validation.mjs
+
       - name: Test migration compatibility
         run: node scripts/tests/test-migrations.js
 

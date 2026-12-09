@@ -559,3 +559,31 @@
 .fleet-team-backup-preview > .fleet-team-empty {
   grid-column: 1 / -1;
 }
+
+/* 出征计划编辑期校验提示 */
+.plan-validation {
+  display: flex; flex-direction: column; gap: 4px;
+  margin: 0; padding: 8px 12px; list-style: none;
+  border-radius: var(--radius-sm); background: var(--bg-inset);
+  font-size: 12px;
+}
+.plan-validation[hidden] { display: none; }
+.plan-validation-item { padding-left: 18px; position: relative; }
+.plan-validation-item::before { position: absolute; left: 0; }
+.plan-validation-error { color: var(--danger); }
+.plan-validation-error::before { content: '✕'; }
+.plan-validation-warning { color: var(--warning); }
+.plan-validation-warning::before { content: '!'; font-weight: 700; left: 4px; }
+
+/* 从出征计划跳转新建舰队时的提示条 */
+.fleet-plan-link-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-bottom: 10px; padding: 8px 12px;
+  border-radius: var(--radius-sm); background: var(--accent-subtle);
+  font-size: 12px; color: var(--text-primary);
+}
+.fleet-plan-link-banner[hidden] { display: none; }
+
+/* 标题靠左，“新建舰队”和“选择预设队伍”靠右并排。 */
+.fleet-preset-header { gap: 6px; }
+.fleet-preset-header .fleet-preset-title { margin-right: auto; }

@@ -19,6 +19,7 @@
     "test:migrations": "npm run build && node scripts/tests/test-migrations.js",
     "test:api-contract": "npm run check:fleet-types && npm run build && node scripts/tests/test-api-contract.js",
     "test:fleet-domain": "npm run build && node scripts/tests/test-fleet-domain.mjs",
+    "test:plan-validation": "node scripts/tests/test-plan-validation.mjs",
     "test:plan-management-delete": "node scripts/tests/test-plan-management-delete-scope.mjs",
     "test:scheduler-domain": "npm run build && node scripts/tests/test-scheduler-domain.mjs",
     "test:daily-sortie-stats": "node scripts/tests/test-daily-sortie-stats.mjs",

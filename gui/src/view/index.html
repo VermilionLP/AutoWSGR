@@ -244,6 +244,10 @@
       <div class="plan-tab-panel active" data-plan-panel="fleet">
         <div class="fleet-planner-layout">
           <section class="fleet-planner-fleet card">
+            <div id="fleet-plan-link-banner" class="fleet-plan-link-banner" hidden>
+              <span id="fleet-plan-link-text"></span>
+              <button class="btn btn-small" id="btn-cancel-plan-link" type="button">取消关联</button>
+            </div>
             <div class="fleet-formation-heading fleet-planner-toolbar">
               <h3 class="fleet-formation-tag fleet-queue-badge is-primary">主选队列</h3>
               <label class="fleet-preset-name-field">
@@ -665,9 +669,12 @@
             </div>
           </section>
 
+          <ul id="plan-validation" class="plan-validation" hidden aria-live="polite"></ul>
+
           <section id="fleet-preset-section" class="card fleet-preset-card" style="display:none">
             <div class="plan-module-header fleet-preset-header">
               <h3 class="fleet-preset-title">编队配置</h3>
+              <button class="btn btn-small" id="btn-new-fleet-for-plan" type="button" title="去舰队规划新建一支舰队，保存后自动加入本计划">新建舰队</button>
               <button class="btn btn-small btn-primary" id="btn-open-fleet-selector" type="button">选择预设队伍</button>
             </div>
             <div id="fleet-binding-list" class="fleet-binding-list"></div>

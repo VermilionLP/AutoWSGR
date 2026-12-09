@@ -120,7 +120,12 @@ export class FleetPlannerView {
     document.getElementById('btn-load-team-plan')?.addEventListener('click', () => {
       void this.teamPlanLoaderView.open();
     });
+    document.getElementById('btn-cancel-plan-link')?.addEventListener('click', () => {
+      this.onCancelPlanLink?.();
+    });
   }
+
+  onCancelPlanLink?: () => void;
 
   private currentFleet(): FleetDraftViewObject {
     return this.host.currentDraft();
@@ -134,18 +139,29 @@ export class FleetPlannerView {
     this.galleryView.dispose();
   }
 
-  private async newTeamPlan(): Promise<void> {
+  /** 新建空白舰队；有未保存修改且用户取消时返回 false。 */
+  async newTeamPlan(): Promise<boolean> {
     if (this.hasUnsavedFleetChanges()) {
       const confirmed = await showConfirm(
         '新建舰队预设',
         '当前舰队编队存在未保存修改，继续新建将丢失这些修改，是否继续？',
       );
-      if (!confirmed) return;
+      if (!confirmed) return false;
     }
     this.host.resetDraft();
     this.presetNameInput.value = '';
     this.editorView.reset();
     this.presetNameInput.focus();
+    return true;
+  }
+
+  /** 从出征计划跳转来新建舰队时显示的提示条；text 为 null 时隐藏。 */
+  showPlanLinkBanner(text: string | null): void {
+    const banner = document.getElementById('fleet-plan-link-banner');
+    const label = document.getElementById('fleet-plan-link-text');
+    if (!banner || !label) return;
+    label.textContent = text ?? '';
+    banner.hidden = text === null;
   }
 
   showShipLibrary(library: FleetShipLibraryViewObject): void {

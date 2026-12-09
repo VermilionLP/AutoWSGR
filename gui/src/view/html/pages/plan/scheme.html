@@ -255,9 +255,12 @@
             </div>
           </section>
 
+          <ul id="plan-validation" class="plan-validation" hidden aria-live="polite"></ul>
+
           <section id="fleet-preset-section" class="card fleet-preset-card" style="display:none">
             <div class="plan-module-header fleet-preset-header">
               <h3 class="fleet-preset-title">编队配置</h3>
+              <button class="btn btn-small" id="btn-new-fleet-for-plan" type="button" title="去舰队规划新建一支舰队，保存后自动加入本计划">新建舰队</button>
               <button class="btn btn-small btn-primary" id="btn-open-fleet-selector" type="button">选择预设队伍</button>
             </div>
             <div id="fleet-binding-list" class="fleet-binding-list"></div>

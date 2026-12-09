@@ -63,6 +63,7 @@ export class PlanPreviewView {
   onNewPlan?: () => void;
   onLoadPlan?: () => void;
   onSavePlan?: () => void;
+  onNewFleetForPlan?: () => void;
   onAddCurrentPlanToGroup?: () => void;
   onClosePreset?: () => void;
   onExecutePreset?: () => void;
@@ -121,6 +122,10 @@ export class PlanPreviewView {
     document.getElementById('btn-load-battle-plan')?.addEventListener(
       'click',
       () => this.onLoadPlan?.(),
+    );
+    document.getElementById('btn-new-fleet-for-plan')?.addEventListener(
+      'click',
+      () => this.onNewFleetForPlan?.(),
     );
     document.getElementById('btn-save-plan')?.addEventListener(
       'click',
@@ -485,6 +490,19 @@ export class PlanPreviewView {
     viewObject: PlanFleetPresetSelectorViewObject,
   ): void {
     this.fleetPresetView.render(viewObject);
+  }
+
+  /** 编辑期校验结果：没有问题时隐藏。 */
+  renderValidation(issues: readonly { level: 'error' | 'warning'; message: string }[]): void {
+    const list = document.getElementById('plan-validation');
+    if (!list) return;
+    list.replaceChildren(...issues.map(issue => {
+      const item = document.createElement('li');
+      item.className = `plan-validation-item plan-validation-${issue.level}`;
+      item.textContent = issue.message;
+      return item;
+    }));
+    list.hidden = issues.length === 0;
   }
 
   /** 当前没有生产入口引用，保留给泡澡维修配置后续接入。 */
