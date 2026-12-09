@@ -126,6 +126,8 @@ class TaskManager:
         self._lock = threading.Lock()
         self._loop: asyncio.AbstractEventLoop | None = None
         self._device_lease = device_lease or device_operation_lease
+        self._on_finished: Callable[[TaskInfo], None] | None = None
+        self._on_progress: Callable[[dict[str, Any]], None] | None = None
 
     @property
     def current_task(self) -> TaskInfo | None:
@@ -151,6 +153,9 @@ class TaskManager:
         task_type: str,
         total_rounds: int,
         executor: Callable[[TaskInfo], TaskOutcome],
+        *,
+        on_finished: Callable[[TaskInfo], None] | None = None,
+        on_progress: Callable[[dict[str, Any]], None] | None = None,
     ) -> str:
         """启动新任务。
 
@@ -162,6 +167,10 @@ class TaskManager:
             总轮次
         executor:
             执行函数，接收 TaskInfo，返回显式任务结果
+        on_finished:
+            任务结束 (lease 释放后) 在事件循环线程上调用，供进程内调度器使用
+        on_progress:
+            进度更新时在事件循环线程上调用
 
         Returns
         -------
@@ -182,6 +191,8 @@ class TaskManager:
                 started_at=datetime.now(UTC).isoformat(),
             )
             self._stop_event.clear()
+            self._on_finished = on_finished
+            self._on_progress = on_progress
 
             # 启动后台线程执行
             self._executor_thread = threading.Thread(
@@ -194,6 +205,8 @@ class TaskManager:
             except Exception:
                 self._current_task = None
                 self._executor_thread = None
+                self._on_finished = None
+                self._on_progress = None
                 self._device_lease.release(lease_token)
                 raise
 
@@ -208,6 +221,7 @@ class TaskManager:
         """在后台线程中执行任务。"""
         assert self._current_task is not None
         task = self._current_task
+        on_finished = self._on_finished
 
         try:
             outcome = executor(task)
@@ -239,6 +253,22 @@ class TaskManager:
                     self._notify_completion(task),
                     self._loop,
                 )
+            if on_finished is not None:
+                self._dispatch(on_finished, task)
+
+    def _dispatch(self, callback: Callable[..., None], *args: Any) -> None:
+        """在事件循环线程上调用进程内监听器；没有事件循环时直接调用。"""
+        loop = self._loop
+        if loop is not None and not loop.is_closed():
+            try:
+                loop.call_soon_threadsafe(callback, *args)
+            except RuntimeError:
+                _log.warning('[Task] 事件循环已关闭，无法通知任务监听器')
+            return
+        try:
+            callback(*args)
+        except Exception as error:
+            _log.error('[Task] 任务监听器异常: {}', error)
 
     async def _notify_completion(self, task: TaskInfo) -> None:
         """发送任务完成通知。"""
@@ -293,6 +323,9 @@ class TaskManager:
             self._current_task.current_round = current_round
         if current_node is not None:
             self._current_task.current_node = current_node
+
+        if self._on_progress is not None:
+            self._dispatch(self._on_progress, dict(self._current_task.progress))
 
         # 通过事件循环发送 WebSocket 更新
         if self._loop:
