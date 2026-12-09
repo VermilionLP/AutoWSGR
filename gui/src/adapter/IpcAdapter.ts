@@ -299,3 +299,10 @@ export const fleetPlannerRepository: FleetPlannerRepository = {
     return getRendererIpc().bridge.deleteUserTeamPlan(file);
   },
 };
+
+/** 诊断包导出（主进程收集日志与配置并弹出保存对话框）。 */
+export const diagnosticsGateway: Pick<ElectronBridge, 'exportDiagnostics'> = {
+  exportDiagnostics(options) {
+    return getRendererIpc().bridge.exportDiagnostics(options);
+  },
+};

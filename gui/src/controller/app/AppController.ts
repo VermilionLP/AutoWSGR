@@ -40,6 +40,8 @@ import {
 } from '../migration/MigrationConflictController';
 
 import { SchedulerBinder } from './SchedulerBinder';
+import { diagnosticsGateway } from '../../adapter/IpcAdapter';
+import { showChoice } from '../../view/shared/DialogHelper';
 import type { ErrorAction } from '../../shared/errorHints.js';
 import { AutomationSync } from './AutomationSync';
 import { ConfigController } from './ConfigController';
@@ -161,6 +163,40 @@ export class AppController {
       case 'open_settings':
         void this.navigationCtrl.switchPage('config');
         return;
+      case 'export_diagnostics':
+        void this.exportDiagnostics();
+        return;
+    }
+  }
+
+  /** 导出诊断包：可选附带最近的识别截图，附上当前调度器快照。 */
+  private async exportDiagnostics(): Promise<void> {
+    const choice = await showChoice(
+      '导出诊断包',
+      '诊断包包含最近 3 天的 GUI 与后端日志、配置文件、版本信息和当前队列；'
+        + '文件路径中的用户名会被替换为 %USERPROFILE%。\n\n'
+        + '识别截图可能包含游戏昵称等信息，需要时再勾选附带。',
+      [
+        { id: 'basic', label: '导出', primary: true },
+        { id: 'with_screenshots', label: '导出（含最近截图）' },
+      ],
+    );
+    if (!choice) return;
+    let schedulerSnapshot: unknown;
+    try {
+      const response = await this.api.schedulerSnapshot();
+      if (response.success) schedulerSnapshot = response.data;
+    } catch {
+      // 后端不可达时诊断包仍然可以导出。
+    }
+    const result = await diagnosticsGateway.exportDiagnostics({
+      includeScreenshots: choice === 'with_screenshots',
+      schedulerSnapshot,
+    });
+    if (result.success) {
+      Logger.info(`诊断包已导出（${result.fileCount ?? 0} 个文件）：${result.path}`);
+    } else if (!result.canceled) {
+      Logger.error(`诊断包导出失败：${result.error ?? '未知错误'}`);
     }
   }
 
@@ -254,6 +290,7 @@ export class AppController {
         ]);
         this.renderMain();
       },
+      exportDiagnostics: () => this.exportDiagnostics(),
       ensureSystemConnected: () => {
         if (this.scheduler.status !== 'not_connected') {
           return Promise.resolve(true);

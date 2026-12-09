@@ -43,9 +43,7 @@ function reportStartFailure(host: StartupHost, interactive: boolean): void {
   }
   Logger.notice('error', notice);
   if (!interactive) return;
-  const message = notice.hint ? `${notice.message}
-
-${notice.hint}` : notice.message;
+  const message = notice.hint ? `${notice.message}\n\n${notice.hint}` : notice.message;
   void showChoice(
     '系统启动失败',
     message,

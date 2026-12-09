@@ -345,7 +345,7 @@ assert.equal(schedulerModule.describeFailure(null, 'X'), 'X');
     code: 'EMULATOR_NOT_FOUND',
     message: "找不到模拟器（device 'emulator-5554' not found）",
     hint: '请先打开模拟器',
-    actions: ['reconnect', 'open_settings'],
+    actions: ['reconnect', 'open_settings', 'export_diagnostics'],
   });
   assert.equal(errorHintsModule.noticeFromResponse({ success: false, error: 'x' }), null, '没有错误码时不构造提示');
   assert.deepEqual(errorHintsModule.actionsForCode('DOCK_FULL'), []);
@@ -373,7 +373,7 @@ assert.equal(schedulerModule.describeFailure(null, 'X'), 'X');
   assert.equal(await scheduler.start(), false);
   assert.equal(scheduler.lastStartError.code, 'EMULATOR_NOT_FOUND');
   assert.equal(scheduler.lastStartError.hint, '请先打开模拟器');
-  assert.deepEqual(scheduler.lastStartError.actions, ['reconnect', 'open_settings']);
+  assert.deepEqual(scheduler.lastStartError.actions, ['reconnect', 'open_settings', 'export_diagnostics']);
 
   scheduler.startConsuming();
   await wait(10);

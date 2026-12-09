@@ -224,6 +224,10 @@ const electronBridge = {
     return ipcRenderer.invoke('resolve-migration-conflicts', keepIds);
   },
 
+  exportDiagnostics: (options: { includeScreenshots: boolean; schedulerSnapshot?: unknown }) => {
+    return ipcRenderer.invoke('export-diagnostics', options);
+  },
+
   exportUserPlans: (
     selections: Array<{
       kind: 'battle' | 'team';

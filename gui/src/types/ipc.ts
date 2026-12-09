@@ -456,6 +456,16 @@ export interface ElectronBridge {
   resolveMigrationConflicts: (
     keepIds: string[],
   ) => Promise<MigrationConflictResolutionResult>;
+  exportDiagnostics: (options: {
+    includeScreenshots: boolean;
+    schedulerSnapshot?: unknown;
+  }) => Promise<{
+    success: boolean;
+    canceled?: boolean;
+    path?: string;
+    fileCount?: number;
+    error?: string;
+  }>;
   exportUserPlans: (
     selections: UserPlanExportSelection[],
   ) => Promise<UserPlanExportResult>;

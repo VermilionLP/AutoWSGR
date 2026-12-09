@@ -48,6 +48,7 @@ export interface ConfigViewActions {
   onValidateCuda(): void;
   onValidatePython(): void;
   onCheckUpdates(): void;
+  onExportDiagnostics(): void;
   onUpdateShipLibrary(): void;
   onConnectAdb(): void;
   onDisconnectAdb(): void;
@@ -221,6 +222,7 @@ export class ConfigView {
     bindClick('btn-validate-cuda', actions.onValidateCuda);
     bindClick('btn-validate-python', actions.onValidatePython);
     bindClick('btn-check-updates', actions.onCheckUpdates);
+    bindClick('btn-export-diagnostics', actions.onExportDiagnostics);
     bindClick('btn-update-ship-library', actions.onUpdateShipLibrary);
     bindClick('btn-connect-adb', actions.onConnectAdb);
     bindClick('btn-disconnect-adb', actions.onDisconnectAdb);

@@ -5,7 +5,7 @@
  * error_hint），GUI 不重复维护文案，只决定每类错误提供哪些操作。
  * 错误码定义见 autowsgr/infra/error_codes.py。
  */
-export type ErrorAction = 'reconnect' | 'open_settings';
+export type ErrorAction = 'reconnect' | 'open_settings' | 'export_diagnostics';
 
 export interface ErrorNotice {
   code: string;
@@ -17,22 +17,23 @@ export interface ErrorNotice {
 export const ERROR_ACTION_LABELS: Readonly<Record<ErrorAction, string>> = {
   reconnect: '重新连接',
   open_settings: '打开设置',
+  export_diagnostics: '导出诊断包',
 };
 
 const ACTIONS_BY_CODE: Readonly<Record<string, readonly ErrorAction[]>> = {
   SYSTEM_NOT_STARTED: ['reconnect', 'open_settings'],
-  EMULATOR_NOT_FOUND: ['reconnect', 'open_settings'],
-  EMULATOR_DISCONNECTED: ['reconnect'],
-  GAME_NOT_RUNNING: ['reconnect'],
+  EMULATOR_NOT_FOUND: ['reconnect', 'open_settings', 'export_diagnostics'],
+  EMULATOR_DISCONNECTED: ['reconnect', 'export_diagnostics'],
+  GAME_NOT_RUNNING: ['reconnect', 'export_diagnostics'],
   DOCK_FULL: [],
   BATH_FULL: [],
-  NETWORK: [],
-  RECOGNITION_FAILED: [],
-  NAVIGATION_FAILED: [],
+  NETWORK: ['export_diagnostics'],
+  RECOGNITION_FAILED: ['export_diagnostics'],
+  NAVIGATION_FAILED: ['export_diagnostics'],
   CONFIG_INVALID: ['open_settings'],
   DEVICE_BUSY: [],
   TASK_RUNNING: [],
-  UNKNOWN: [],
+  UNKNOWN: ['export_diagnostics'],
 };
 
 export function actionsForCode(code: string | null | undefined): readonly ErrorAction[] {

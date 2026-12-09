@@ -38,6 +38,7 @@ export interface SettingsControllerHost {
   getNormalFightRemaining(task: NormalFightTaskConfig): number;
   reloadShipLibrary(): Promise<void>;
   ensureSystemConnected(): Promise<boolean>;
+  exportDiagnostics(): Promise<void>;
 }
 
 export class SettingsController {
@@ -112,6 +113,7 @@ export class SettingsController {
       onValidateCuda: () => void this.validateCuda(),
       onValidatePython: () => void this.validatePython(),
       onCheckUpdates: () => void this.checkUpdatesManually(),
+      onExportDiagnostics: () => void this.host.exportDiagnostics(),
       onUpdateShipLibrary: () => void this.updateShipLibrary(),
       onConnectAdb: () => void this.changeAdbConnection('connect'),
       onDisconnectAdb: () => void this.changeAdbConnection('disconnect'),

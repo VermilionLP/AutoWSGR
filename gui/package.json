@@ -42,7 +42,8 @@
     "dist": "npm run clean:release && npm run prepare-python && npm run prepare-adb && npm run prepare-backend && npm run build && electron-builder --config build/electron-builder.release.cjs --publish never",
     "prepare-backend": "node scripts/prepare-backend.js",
     "gen:api-types": "openapi-typescript ../contracts/openapi.json --default-non-nullable false -o src/types/api.generated.ts",
-    "check:api-types": "node scripts/check-api-types.js"
+    "check:api-types": "node scripts/check-api-types.js",
+    "test:diagnostics": "npm run build && node scripts/tests/test-diagnostics.js"
   },
   "devDependencies": {
     "@electron/asar": "^3.4.1",

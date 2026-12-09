@@ -5,7 +5,7 @@ import { app, BrowserWindow, ipcMain, dialog, screen, shell, Menu } from 'electr
 import * as path from 'path';
 import {
   initPythonEnv, clearPythonCache,
-  isAllowedPythonVersion, findPython, checkEnvironment,
+  isAllowedPythonVersion, findPython, checkEnvironment, readBundledBackendManifest,
   backendShipNamesPath,
 } from './pythonEnv';
 import { detectEmulator } from './emulatorDetect';
@@ -90,6 +90,8 @@ import {
 import { registerShipLibraryIpc } from './ipc/ShipLibraryIpc';
 import { registerTeamPlanIpc } from './ipc/TeamPlanIpc';
 import { registerUpdaterIpc } from './ipc/UpdaterIpc';
+import { registerDiagnosticsIpc } from './ipc/DiagnosticsIpc';
+import { DiagnosticsService } from './services/DiagnosticsService';
 
 /** 启动终端关闭输出管道时，不让 EPIPE 终止 GUI 主进程。 */
 function ignoreBrokenPipe(stream: NodeJS.WriteStream): void {
@@ -383,6 +385,18 @@ registerTeamPlanIpc(ipcMain, {
   dialog,
   repository: teamPlanRepository,
   service: teamPlanService,
+});
+registerDiagnosticsIpc(ipcMain, {
+  dialog,
+  diagnostics: new DiagnosticsService({
+    userDataRoot: () => appPaths.userDataRoot(),
+    appRoot: () => appPaths.appRoot(),
+    appVersion: () => app.getVersion(),
+    bundledBackend: () => readBundledBackendManifest(
+      path.join(appPaths.appRoot(), 'python', 'site-packages'),
+    ),
+  }),
+  writeFile: (filePath, content) => atomicFileStore.write(filePath, content),
 });
 registerCombatPlanIpc(ipcMain, {
   dialog,

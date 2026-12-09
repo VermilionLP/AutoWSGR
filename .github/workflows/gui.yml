@@ -67,6 +67,9 @@ jobs:
       - name: Test scheduler domain
         run: node scripts/tests/test-scheduler-domain.mjs
 
+      - name: Test diagnostics bundle
+        run: node scripts/tests/test-diagnostics.js
+
       - name: Test migration compatibility
         run: node scripts/tests/test-migrations.js
 
