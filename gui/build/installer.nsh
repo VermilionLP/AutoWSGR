@@ -198,10 +198,20 @@ Var InstallerPowerShellPath
   Delete "$INSTDIR\.env_ready"
 !macroend
 
-; 只允许按当前用户安装：运行时需要写入安装目录（如舰船名同步），
-; 安装到 Program Files 会因权限不足失败。仅作用于安装程序，卸载程序仍按原安装方式工作。
+; 新安装只允许按当前用户安装：运行时需要写入安装目录（如舰船名同步），
+; 新装到 Program Files 会因权限不足失败。
+; 已存在“所有用户”方式的旧安装（2.x 常见）时，按所有用户原地升级：
+; 这样升级事务会读取 HKLM 旧安装、迁移其中的用户数据，并替换旧版本，
+; 而不是另装一份、漏掉旧数据。仅作用于安装程序，卸载程序仍按原安装方式工作。
 !macro customInstallMode
   !ifndef BUILD_UNINSTALLER
-    StrCpy $isForceCurrentInstall "1"
+    Push $R9
+    ReadRegStr $R9 HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
+    ${If} $R9 != ""
+      StrCpy $isForceMachineInstall "1"
+    ${Else}
+      StrCpy $isForceCurrentInstall "1"
+    ${EndIf}
+    Pop $R9
   !endif
 !macroend

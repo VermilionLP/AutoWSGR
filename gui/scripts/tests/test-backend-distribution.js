@@ -822,8 +822,18 @@ try {
   const customInstallModeMacro = installerMacro(installer, 'customInstallMode');
   assert.match(
     customInstallModeMacro,
-    /!ifndef BUILD_UNINSTALLER[\s\S]*StrCpy \$isForceCurrentInstall "1"[\s\S]*!endif/,
-    '安装程序必须强制按当前用户安装，且不影响卸载程序',
+    /!ifndef BUILD_UNINSTALLER[\s\S]*!endif/,
+    '安装模式规则只能作用于安装程序，不影响卸载程序',
+  );
+  assert.match(
+    customInstallModeMacro,
+    /ReadRegStr (\$\w+) HKLM "\$\{INSTALL_REGISTRY_KEY\}" InstallLocation[\s\S]*\$\{If\} \1 != ""[\s\S]*StrCpy \$isForceMachineInstall "1"[\s\S]*\$\{Else\}[\s\S]*StrCpy \$isForceCurrentInstall "1"/,
+    '已有所有用户安装时必须按所有用户原地升级以迁移旧数据，否则按当前用户新装',
+  );
+  // 当前用户升级会丢弃 HKLM 旧安装来源；上面的规则保证 HKLM 旧安装走 all-users 事务。
+  assert.match(
+    installerMacro(installer, 'LoadLegacyUpgradeInputs'),
+    /\$\{If\} \$installMode == "all"[\s\S]*"all-users"[\s\S]*StrCpy \$LegacyUpgradeHklmSource ""/,
   );
   assert.match(
     fs.readFileSync(
