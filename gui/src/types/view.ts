@@ -347,6 +347,13 @@ export interface PlanFleetPresetSelectorViewObject {
   readonly shipLibrary: FleetShipLibraryViewObject | null;
 }
 
+export interface RecentPlanViewObject {
+  readonly name: string;
+  /** 0 表示使用计划文件里的次数。 */
+  readonly times: number;
+  readonly system: boolean;
+}
+
 export interface SetupWizardVO {
   emuType: string;
   serial: string;

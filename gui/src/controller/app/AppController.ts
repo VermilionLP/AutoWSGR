@@ -7,6 +7,8 @@ import { MainView } from '../../view/main/MainView';
 import { PlanPreviewView } from '../../view/plan/PlanPreviewView';
 import { ConfigView } from '../../view/config/ConfigView';
 import { TaskGroupView } from '../../view/taskGroup/TaskGroupView';
+import { QuickLaunchController } from './QuickLaunchController';
+import { QuickLaunchView } from '../../view/main/QuickLaunchView';
 import { DesktopIntegration } from './DesktopIntegration';
 import { getDesktopGateway } from '../../adapter/IpcAdapter';
 import { SetupWizardView } from '../../view/setup/SetupWizardView';
@@ -62,6 +64,7 @@ export class AppController {
   private taskGroupView: TaskGroupView;
   private setupView: SetupWizardView;
   private desktop!: DesktopIntegration;
+  private quickLaunch!: QuickLaunchController;
 
   private configModel: ConfigModel;
   private taskGroupModel: TaskGroupModel;
@@ -128,6 +131,10 @@ export class AppController {
       hasUnsavedConfigChanges: () => (
         this.configCtrl?.hasUnsavedChanges() ?? false
       ),
+      startQueue: () => this.startQueue(),
+      stopTask: () => void this.stopCurrentTask(),
+      isTaskRunning: () => this.scheduler.currentRunningTask !== null,
+      pickPlanForQueue: () => void this.importPlanToQueue(),
     });
     this.operationsCtrl = new OperationsController(
       this.api,
@@ -160,6 +167,13 @@ export class AppController {
       ),
       onQueueFinished: () => this.desktop.notifyQueueFinished(),
     });
+    this.quickLaunch = new QuickLaunchController({
+      scheduler: this.scheduler,
+      getShipNameAliases: () => this.configModel.current.ocr.ship_name_aliases,
+      renderMain: () => this.renderMain(),
+      startQueue: () => this.startQueue(),
+    }, new QuickLaunchView(() => void this.importPlanToQueue()));
+    this.quickLaunch.render();
     this.desktop = new DesktopIntegration({
       scheduler: this.scheduler,
       isConnected: () => this.schedulerBinder.runtimeState.wsConnected,
@@ -241,6 +255,9 @@ export class AppController {
     this.fleetPlannerCtrl.onPlanLinkSaved = async (plan) => {
       await this.planCtrl.addSavedTeamPlanToCurrentPlan(plan.name);
       await this.navigationCtrl.switchPage('plan', 'scheme');
+    };
+    this.fleetPlannerCtrl.onQueueBattlePlan = async (file, source, name, start) => {
+      await this.quickLaunch.queuePlan({ source, file, kind: 'battle', name, times: 0 }, 0, start);
     };
     this.fleetPlannerCtrl.onOpenBattlePlan = async (file, source) => {
       await this.planCtrl.openManagedPlan(file, source);
@@ -386,6 +403,7 @@ export class AppController {
               hint: notice?.hint ?? null,
               actions: notice?.actions,
             });
+            if (level === 'error' || notice) this.navigationCtrl.noteLogIssue();
           },
           logDir: `${this.configDir}/logs`,
         });
@@ -501,6 +519,13 @@ export class AppController {
           this.configModel.current.ocr.ship_name_aliases
         ),
         renderMain: () => this.renderMain(),
+      });
+      this.quickLaunch.record({
+        source: selected.plan.source,
+        file: selected.plan.file,
+        kind: selected.plan.kind,
+        name: selected.plan.name,
+        times: selected.plan.times,
       });
     } catch (error) {
       await showAlert(

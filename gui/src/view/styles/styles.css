@@ -473,6 +473,24 @@ textarea {
     transition-duration: 1ms;
   }
 }
+/* 日志页未读问题数 */
+.nav-tab-badge {
+  display: inline-block;
+  min-width: 16px;
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--danger);
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.nav-tab-badge[hidden] {
+  display: none;
+}
+
 /* ═══ 模态对话框 ═══ */
 .modal-overlay {
   position: fixed;
@@ -1072,7 +1090,14 @@ input[type=checkbox]:focus-visible {
     grid-template-columns: minmax(0, 2fr) minmax(270px, 1fr);
   }
 }
-.main-right .log-card {
+/* ═══ 日志页 ═══ */
+.logs-layout {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - var(--nav-height) - var(--page-block-space));
+}
+
+.logs-layout .log-card {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -1081,11 +1106,72 @@ input[type=checkbox]:focus-visible {
   overflow: hidden;
 }
 
-.main-right .log-card .log-container {
+.logs-layout .log-card .log-container {
   flex: 1;
   min-height: 0;
   max-height: none;
   overflow-y: auto;
+}
+
+/* ═══ 总览页：最近计划 ═══ */
+.quick-launch-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0;
+  min-height: 0;
+}
+
+.quick-launch-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.quick-launch-header h3 {
+  margin: 0;
+}
+
+.quick-launch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.quick-launch-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px auto auto auto;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+}
+
+.quick-launch-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.quick-launch-times {
+  width: 56px;
+}
+
+.quick-launch-remove {
+  padding-inline: 6px;
+  color: var(--text-muted);
+}
+
+.quick-launch-empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 /* ═══ 作战任务与舰队预览 ═══ */

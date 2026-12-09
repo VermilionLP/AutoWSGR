@@ -73,6 +73,9 @@ jobs:
       - name: Test plan validation
         run: node scripts/tests/test-plan-validation.mjs
 
+      - name: Test overview page and shortcuts
+        run: node scripts/tests/test-overview.mjs
+
       - name: Test migration compatibility
         run: node scripts/tests/test-migrations.js
 

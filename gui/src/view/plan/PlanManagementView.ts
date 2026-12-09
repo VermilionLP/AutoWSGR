@@ -53,6 +53,13 @@ export class PlanManagementView {
     name: string,
     warning: string,
   ) => Promise<void>;
+  /** 运行（start=true）或加入队列；次数使用计划文件中的设置。 */
+  onQueueBattlePlan?: (
+    file: string,
+    source: PlanPresetSource,
+    name: string,
+    start: boolean,
+  ) => Promise<void> | void;
   onOpenBattlePlan?: (
     file: string,
     source: PlanPresetSource,
@@ -218,6 +225,16 @@ export class PlanManagementView {
           ? 'system'
           : 'user';
         void this.onOpenBattlePlan?.(file, source);
+      } else if (operation === 'run-battle' || operation === 'queue-battle') {
+        const source = button.dataset['planSource'] === 'system'
+          ? 'system'
+          : 'user';
+        void this.onQueueBattlePlan?.(
+          file,
+          source,
+          button.dataset['planName'] ?? file,
+          operation === 'run-battle',
+        );
       } else if (operation === 'edit-team') {
         const source = button.dataset['planSource'] === 'system'
           ? 'system'
@@ -545,13 +562,17 @@ export class PlanManagementView {
     }
 
     if (item.kind === 'battle') {
-      cell.append(this.actionButton(
-        item.source === 'system' ? '查看' : '编辑',
-        'edit-battle',
-        item.file,
-        false,
-        item.source,
-      ));
+      cell.append(
+        this.actionButton('运行', 'run-battle', item.file, false, item.source, item.name),
+        this.actionButton('加入队列', 'queue-battle', item.file, false, item.source, item.name),
+        this.actionButton(
+          item.source === 'system' ? '查看' : '编辑',
+          'edit-battle',
+          item.file,
+          false,
+          item.source,
+        ),
+      );
       if (item.relations.length === 0) {
         cell.append(this.unlinkedButton(item));
       }
@@ -702,7 +723,9 @@ export class PlanManagementView {
       | 'edit-battle'
       | 'edit-team'
       | 'delete-team'
-      | 'toggle-unlinked',
+      | 'toggle-unlinked'
+      | 'run-battle'
+      | 'queue-battle',
     file: string,
     danger = false,
     source?: PlanPresetSource,

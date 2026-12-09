@@ -53,6 +53,7 @@ import {
 } from './fleetViewObjects.js';
 import {
   PlanManagementController,
+  type QueueBattlePlanHandler,
 } from './PlanManagementController.js';
 import {
   loadGalleryViewState,
@@ -134,6 +135,10 @@ export class FleetPlannerController {
       file,
       source,
     ) => this.openTeamPlan(file, source);
+  }
+
+  set onQueueBattlePlan(handler: QueueBattlePlanHandler | null) {
+    this.planManagementCtrl.onQueueBattlePlan = handler;
   }
 
   set onOpenBattlePlan(

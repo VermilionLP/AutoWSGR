@@ -224,9 +224,15 @@ function addPresetTaskToQueue(
   );
 }
 
+/** 加入队列所需的计划引用；`times` 为 0 时使用计划文件里的次数。 */
+export interface QueueablePlanSelection {
+  plan: Pick<ManagedBattlePlanSelection['plan'], 'source' | 'file' | 'kind' | 'name' | 'times'>;
+  fleetPresetIndex?: number;
+}
+
 /** 将计划浮窗选中的受管计划直接加入任务队列。 */
 export async function loadManagedPlanToQueue(
-  selection: ManagedBattlePlanSelection,
+  selection: QueueablePlanSelection,
   host: PlanQueueHost,
 ): Promise<void> {
   const item: TaskGroupItem = {
@@ -241,6 +247,9 @@ export async function loadManagedPlanToQueue(
   if (!repository) throw new Error('Electron bridge is unavailable');
   const { content, path } = await readTaskGroupItemFile(item, repository);
   const parsed = parseYamlRecord(content, '任务文件');
+  if (!(selection.plan.times > 0) && Number(parsed.times) > 0) {
+    item.times = Math.trunc(Number(parsed.times));
+  }
   if (
     item.kind === 'preset'
     || taskPresetCodec.isStandalone(parsed)

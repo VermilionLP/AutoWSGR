@@ -49,7 +49,15 @@ const defaultDialogs: PlanManagementDialogs = {
   success: showSaveSuccess,
 };
 
+export type QueueBattlePlanHandler = (
+  file: string,
+  source: PlanPresetSource,
+  name: string,
+  start: boolean,
+) => Promise<void>;
+
 export class PlanManagementController {
+  private queueBattlePlanHandler: QueueBattlePlanHandler | null = null;
   readonly view: PlanManagementView;
   private data: PlanManagementResult | null = null;
   private taskGroups: () => readonly PlanManagementTaskGroup[] = () => [];
@@ -92,6 +100,13 @@ export class PlanManagementController {
     this.view.onOpenTeamPlan = (file, source) => (
       this.openTeamPlanHandler?.(file, source) ?? Promise.resolve()
     );
+    this.view.onQueueBattlePlan = (file, source, name, start) => (
+      this.queueBattlePlanHandler?.(file, source, name, start) ?? Promise.resolve()
+    );
+  }
+
+  set onQueueBattlePlan(handler: QueueBattlePlanHandler | null) {
+    this.queueBattlePlanHandler = handler;
   }
 
   set onOpenBattlePlan(

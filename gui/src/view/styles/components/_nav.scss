@@ -253,3 +253,19 @@
     transition-duration: 1ms;
   }
 }
+
+/* 日志页未读问题数 */
+.nav-tab-badge {
+  display: inline-block;
+  min-width: 16px;
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--danger);
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.nav-tab-badge[hidden] { display: none; }
