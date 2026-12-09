@@ -166,6 +166,12 @@
             <button class="btn ops-btn" id="btn-ops-repair" title="浴室快速修理"><svg class="icon icon-info" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16v3a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"></path><path d="M6 12V5a2 2 0 0 1 4 0"></path></svg>浴室修理</button>
             <button class="btn ops-btn" id="btn-ops-intensify" title="自动强化"><svg class="icon icon-accent" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8-4.3-4.1 5.9-.9z"></path></svg>自动强化</button>
           </div>
+          <div class="quick-tasklist">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h12"></path></svg>
+            <span class="quick-tasklist-summary" id="quick-tasklist-summary">任务列表 · 0 项</span>
+            <button class="btn-link" id="btn-quick-tg-load-all" type="button">全部加入队列</button>
+            <button class="btn-link" id="btn-quick-tg-edit" type="button">编辑</button>
+          </div>
         </section>
 
         <!-- 最新日志 -->
@@ -175,38 +181,5 @@
           <span class="latest-log-message" id="latest-log-message">暂无日志</span>
           <span class="latest-log-more">查看日志 →</span>
         </button>
-
-        <!-- 任务组 -->
-          <div class="card task-group-card" id="task-group-card">
-            <div class="task-group-header">
-              <div class="task-group-heading">
-                <h3>任务列表</h3>
-                <span class="task-group-count" id="task-group-count">0 项</span>
-              </div>
-            </div>
-            <div class="task-group-toolbar">
-              <div class="task-group-actions">
-                <button class="btn btn-primary btn-small" id="btn-tg-add-managed-plan">加载计划</button>
-                <button class="btn btn-small" id="btn-tg-add-daily-plan">加载日常任务</button>
-                <button class="btn btn-small" id="btn-tg-load-all">全部加入队列</button>
-              </div>
-              <div class="task-list-management">
-                <span>列表管理：</span>
-                <input
-                  class="input input-sm"
-                  id="task-group-name"
-                  type="text"
-                  maxlength="60"
-                  placeholder="输入任务列表名称"
-                >
-                <button class="btn btn-small" id="btn-tg-new" type="button">新建</button>
-                <button class="btn btn-primary btn-small" id="btn-tg-save" type="button">保存</button>
-                <button class="btn btn-small" id="btn-tg-open-loader" type="button">队列管理</button>
-              </div>
-            </div>
-            <div class="task-group-items" id="task-group-items">
-              <p class="tg-empty">暂无任务，可通过「加载计划」或「加载日常任务」添加。</p>
-            </div>
-          </div>
       </div>
     </section>

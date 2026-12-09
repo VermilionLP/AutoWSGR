@@ -54,7 +54,14 @@ export class TaskGroupView {
       event.preventDefault();
       this.onSaveGroup?.();
     });
-    document.getElementById('btn-tg-load-all')?.addEventListener('click', () => this.onLoadAll?.());
+    for (const id of ['btn-tg-load-all', 'btn-quick-tg-load-all']) {
+      document.getElementById(id)?.addEventListener('click', () => this.onLoadAll?.());
+    }
+    // 总览「快捷操作」里的“编辑”：跳到计划页的任务列表标签。
+    document.getElementById('btn-quick-tg-edit')?.addEventListener('click', () => {
+      document.querySelector<HTMLElement>('.nav-tab[data-page="plan"]')?.click();
+      document.querySelector<HTMLElement>('[data-plan-tab="tasks"]')?.click();
+    });
     document.getElementById('btn-tg-add-managed-plan')?.addEventListener(
       'click',
       () => this.onAddManagedPlan?.(),
@@ -90,6 +97,13 @@ export class TaskGroupView {
       this.nameInput.dataset['activeGroup'] = vo.activeGroupName;
     }
     if (this.countEl) this.countEl.textContent = `${vo.items.length} 项`;
+    const summary = document.getElementById('quick-tasklist-summary');
+    if (summary) {
+      const name = vo.activeGroupName ? `「${vo.activeGroupName}」` : '';
+      summary.textContent = `任务列表${name} · ${vo.items.length} 项`;
+    }
+    const quickLoadAll = document.getElementById('btn-quick-tg-load-all') as HTMLButtonElement | null;
+    if (quickLoadAll) quickLoadAll.disabled = vo.items.length === 0;
 
     // ── 条目列表 ──
     this.itemsEl.innerHTML = '';
