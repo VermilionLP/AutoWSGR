@@ -7,6 +7,8 @@ import { MainView } from '../../view/main/MainView';
 import { PlanPreviewView } from '../../view/plan/PlanPreviewView';
 import { ConfigView } from '../../view/config/ConfigView';
 import { TaskGroupView } from '../../view/taskGroup/TaskGroupView';
+import { DesktopIntegration } from './DesktopIntegration';
+import { getDesktopGateway } from '../../adapter/IpcAdapter';
 import { SetupWizardView } from '../../view/setup/SetupWizardView';
 import {
   disposeAnimatedSelects,
@@ -59,6 +61,7 @@ export class AppController {
   private configView: ConfigView;
   private taskGroupView: TaskGroupView;
   private setupView: SetupWizardView;
+  private desktop!: DesktopIntegration;
 
   private configModel: ConfigModel;
   private taskGroupModel: TaskGroupModel;
@@ -152,7 +155,17 @@ export class AppController {
       ),
       beginTaskLogGroup: (taskId, title) => this.mainView.beginTaskLogGroup(taskId, title),
       endTaskLogGroup: (taskId, success) => this.mainView.endTaskLogGroup(taskId, success),
+      onLogicalTaskFinished: (logicalId, success, error) => (
+        this.desktop.notifyLogicalTaskFinished(logicalId, success, error)
+      ),
+      onQueueFinished: () => this.desktop.notifyQueueFinished(),
     });
+    this.desktop = new DesktopIntegration({
+      scheduler: this.scheduler,
+      isConnected: () => this.schedulerBinder.runtimeState.wsConnected,
+      startQueue: () => this.startQueue(),
+      stopTask: () => void this.stopCurrentTask(),
+    }, getDesktopGateway());
   }
 
   /** 执行错误提示中的处理操作。 */
@@ -318,6 +331,7 @@ export class AppController {
 
     this.mainView.onBeforeUnload = () => {
       this.schedulerBinder.dispose();
+      this.desktop.dispose();
       this.automationSync.dispose();
       this.fleetPlannerCtrl.dispose();
       this.decisivePlanCtrl.dispose();
@@ -436,10 +450,8 @@ export class AppController {
     this.mainView.onImportPlan = () => {
       void this.importPlanToQueue();
     };
-    this.mainView.onStartQueue = () => {
-      this.scheduler.startConsuming();
-      this.renderMain();
-    };
+    this.mainView.onStartQueue = () => this.startQueue();
+    this.desktop.bind();
 
     this.mainView.onRemoveQueueItem = (taskId) => {
       this.scheduler.removeTask(taskId);
@@ -449,6 +461,11 @@ export class AppController {
       this.scheduler.moveTask(from, to);
       this.renderMain();
     };
+  }
+
+  private startQueue(): void {
+    this.scheduler.startConsuming();
+    this.renderMain();
   }
 
   private async stopCurrentTask(): Promise<void> {
@@ -506,6 +523,7 @@ export class AppController {
     };
     const vo = buildMainViewObject(state);
     this.mainView.render(vo);
+    this.desktop.syncStatus();
   }
 
 }

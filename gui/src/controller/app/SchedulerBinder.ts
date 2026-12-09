@@ -25,6 +25,8 @@ export interface SchedulerBinderHost {
   updateExpeditionTimer(text: string): void;
   beginTaskLogGroup(taskId: string, title: string): void;
   endTaskLogGroup(taskId: string, success: boolean): void;
+  onLogicalTaskFinished(logicalId: string, success: boolean, error: string | null): void;
+  onQueueFinished(): void;
 }
 
 /** 任务轮次日志分组的标题，例如“任务：自动出征·8-5（第 2/5 轮）”。 */
@@ -37,6 +39,7 @@ export function taskLogGroupTitle(task: SchedulerTask): string {
 export class SchedulerBinder {
   /** 当前日志分组对应的物理任务（一轮）。 */
   private loggedTaskId: string | null = null;
+  private lastStatus: SchedulerStatus | null = null;
 
   constructor(
     private readonly host: SchedulerBinderHost,
@@ -62,7 +65,12 @@ export class SchedulerBinder {
   /** 绑定 Scheduler 回调 */
   bindSchedulerCallbacks(): void {
     this.host.scheduler.setCallbacks({
-      onStatusChange: (_status: SchedulerStatus) => {
+      onStatusChange: (status: SchedulerStatus) => {
+        // 运行 → 空闲且队列清空时提示“全部完成”（手动停止时队列保留，不提示）。
+        if (this.lastStatus === 'running' && status === 'idle' && this.host.scheduler.isCompletelyIdle) {
+          this.host.onQueueFinished();
+        }
+        this.lastStatus = status;
         this.host.renderMain();
       },
 
@@ -83,7 +91,8 @@ export class SchedulerBinder {
         this.host.renderMain();
       },
 
-      onLogicalTaskCompleted: () => {
+      onLogicalTaskCompleted: (logicalId, success, error) => {
+        this.host.onLogicalTaskFinished(logicalId, success, error ?? null);
         this.runtime.reset();
         this.host.renderMain();
       },

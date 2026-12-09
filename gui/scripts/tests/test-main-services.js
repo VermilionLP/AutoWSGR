@@ -8,6 +8,8 @@ const { fs, temporaryDirectory } = require('./main-services/test-context');
 const { testAppPaths, testSecureFileService, testAtomicFileStore } = require('./main-services/test-path-and-file');
 const {
   testWindowService,
+  testWindowCloseBehavior,
+  testTrayService,
   testGuiSettingsStore,
   testGuiConfigurationService,
   testGuiSettingsCommitService,
@@ -35,6 +37,8 @@ async function main() {
   testAppPaths();
   testSecureFileService();
   testWindowService();
+  await testWindowCloseBehavior();
+  testTrayService();
   testGuiSettingsStore();
   testGuiConfigurationService();
   testGuiSettingsCommitService();

@@ -1367,6 +1367,19 @@
               </div>
               <div class="config-setting-row">
                 <div class="config-setting-copy">
+                  <strong>关闭窗口时</strong>
+                  <span>最小化到托盘时任务继续执行，从托盘菜单「退出」才会关闭程序和后端。</span>
+                </div>
+                <div class="config-setting-control">
+                  <select id="cfg-close-behavior" class="input">
+                    <option value="ask">每次询问</option>
+                    <option value="tray">最小化到托盘</option>
+                    <option value="quit">退出程序</option>
+                  </select>
+                </div>
+              </div>
+              <div class="config-setting-row">
+                <div class="config-setting-copy">
                   <strong>更新模式</strong>
                   <span>自动模式会在启动时检查更新，手动模式仅在点击按钮时检查。</span>
                 </div>

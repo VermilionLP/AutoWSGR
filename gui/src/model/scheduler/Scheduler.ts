@@ -162,6 +162,11 @@ export class Scheduler {
     return this.completelyIdle;
   }
 
+  /** 逻辑任务的显示名（用于完成/失败通知）；未知时为 null。 */
+  logicalTaskName(logicalId: string): string | null {
+    return this.logicalNames.get(logicalId) ?? null;
+  }
+
   /** 按物理任务 ID 查找运行中、排队中或等待中的任务。 */
   findTask(taskId: string): SchedulerTask | null {
     if (this.currentTask?.id === taskId) return this.currentTask;

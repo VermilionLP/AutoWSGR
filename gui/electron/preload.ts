@@ -55,6 +55,7 @@ const electronBridge = {
       defaultWidth: number;
       defaultHeight: number;
       rememberBounds: boolean;
+      closeBehavior: 'ask' | 'tray' | 'quit';
     };
   },
 
@@ -343,6 +344,22 @@ const electronBridge = {
 
   connectAdbDevice: (serial: string) => {
     return ipcRenderer.invoke('connect-adb-device', serial);
+  },
+
+  updateTrayStatus: (status: unknown) => {
+    void ipcRenderer.invoke('update-tray-status', status);
+  },
+
+  showNotification: (notification: { title: string; body: string }) => {
+    return ipcRenderer.invoke('show-notification', notification);
+  },
+
+  onTrayCommand: (callback: (command: 'start' | 'stop') => void) => {
+    const listener = (_event: unknown, command: 'start' | 'stop') => callback(command);
+    ipcRenderer.on('tray-command', listener);
+    return () => {
+      ipcRenderer.removeListener('tray-command', listener);
+    };
   },
 
   captureAdbScreenshot: (serial: string) => {

@@ -80,6 +80,15 @@ export function getSettingsGateway(): SettingsGateway | undefined {
   return window.electronBridge;
 }
 
+export type DesktopGateway = Pick<
+  ElectronBridge,
+  'onTrayCommand' | 'showNotification' | 'updateTrayStatus'
+>;
+
+export function getDesktopGateway(): DesktopGateway | undefined {
+  return window.electronBridge;
+}
+
 export type AppRuntimeGateway = Pick<
   ElectronBridge,
   'getAppVersion' | 'getBackendPort'

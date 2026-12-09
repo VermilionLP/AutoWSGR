@@ -49,6 +49,9 @@ const {
 const {
   registerTeamPlanIpc,
 } = require('../../dist/electron/ipc/TeamPlanIpc.js');
+const {
+  registerTrayIpc,
+} = require('../../dist/electron/ipc/TrayIpc.js');
 
 class MemoryIpcRegistrar {
   constructor() {
@@ -108,6 +111,7 @@ registerCombatPlanIpc(ipc, {});
 registerShipLibraryIpc(ipc, {});
 registerBackendIpc(ipc, {});
 registerDiagnosticsIpc(ipc, {});
+registerTrayIpc(ipc, {});
 
 const projectRoot = path.resolve(__dirname, '..', '..');
 const preloadSource = fs.readFileSync(

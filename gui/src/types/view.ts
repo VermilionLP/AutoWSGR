@@ -1,6 +1,7 @@
 /** 定义 Controller 交给各页面渲染的 ViewObject、表单值和展示状态。 */
 
 import type {
+  CloseBehavior,
   PlanPresetSource,
   ShipLibraryLabels,
   ShipLibraryShip,
@@ -69,6 +70,7 @@ export interface ConfigViewObject {
   defaultWindowWidth: number;
   defaultWindowHeight: number;
   rememberWindowBounds: boolean;
+  closeBehavior: CloseBehavior;
   operationDelayMin: number;
   operationDelayMax: number;
   dockFullMode: number;

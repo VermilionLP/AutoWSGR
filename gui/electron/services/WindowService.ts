@@ -9,11 +9,20 @@ import type {
 import * as path from 'path';
 import { GuiSettingsStore } from './GuiSettingsStore';
 
+/** 点击窗口关闭按钮时的行为：每次询问、最小化到托盘或退出程序。 */
+export type CloseBehavior = 'ask' | 'tray' | 'quit';
+
 /** renderer 可读取和修改的窗口设置。 */
 export interface WindowPreferences {
   defaultWidth: number;
   defaultHeight: number;
   rememberBounds: boolean;
+  closeBehavior: CloseBehavior;
+}
+
+export interface CloseChoice {
+  behavior: 'tray' | 'quit';
+  remember: boolean;
 }
 
 export interface PreparedWindowPreferences {
@@ -44,6 +53,17 @@ export interface WindowServiceDependencies {
   isPackaged(): boolean;
   resourceRoot(): string;
   showMessageBox(options: MessageBoxOptions): void;
+  /** 关闭行为为“每次询问”时询问用户；返回 null 表示取消关闭。 */
+  askCloseBehavior?(win: BrowserWindow): Promise<CloseChoice | null>;
+  /** 第一次最小化到托盘时提示用户程序仍在运行。 */
+  notifyMinimizedToTray?(): void;
+  quitApp?(): void;
+}
+
+const CLOSE_BEHAVIORS: readonly CloseBehavior[] = ['ask', 'tray', 'quit'];
+
+function normalizeCloseBehavior(value: unknown, fallback: CloseBehavior): CloseBehavior {
+  return CLOSE_BEHAVIORS.includes(value as CloseBehavior) ? value as CloseBehavior : fallback;
 }
 
 const DEFAULT_WINDOW_WIDTH = 1280;
@@ -55,6 +75,8 @@ const MIN_WINDOW_HEIGHT = 480;
 export class WindowService {
   private mainWindow: BrowserWindow | null = null;
   private lastWindowBounds: WindowBounds | null = null;
+  private quitting = false;
+  private trayHintShown = false;
 
   constructor(
     private readonly settings: GuiSettingsStore,
@@ -109,7 +131,59 @@ export class WindowService {
         DEFAULT_WINDOW_HEIGHT,
       ),
       rememberBounds: settings.remember_window_bounds === true,
+      closeBehavior: normalizeCloseBehavior(settings.close_behavior, 'ask'),
     };
+  }
+
+  /** 应用正在退出：之后的窗口关闭不再拦截到托盘。 */
+  markQuitting(): void {
+    this.quitting = true;
+  }
+
+  /** 从托盘或第二实例唤起主窗口。 */
+  showMainWindow(): void {
+    const win = this.mainWindow;
+    if (!win || win.isDestroyed()) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  }
+
+  private hideToTray(win: BrowserWindow): void {
+    win.hide();
+    if (!this.trayHintShown) {
+      this.trayHintShown = true;
+      this.dependencies.notifyMinimizedToTray?.();
+    }
+  }
+
+  /**
+   * 处理窗口关闭按钮。返回 true 表示已拦截（隐藏到托盘或等待用户选择），
+   * 调用方需要 preventDefault。
+   */
+  private interceptClose(win: BrowserWindow): boolean {
+    if (this.quitting) return false;
+    const behavior = this.getPreferences().closeBehavior;
+    if (behavior === 'quit') return false;
+    if (behavior === 'tray') {
+      this.hideToTray(win);
+      return true;
+    }
+    const ask = this.dependencies.askCloseBehavior;
+    if (!ask) return false;
+    void ask(win).then(choice => {
+      if (!choice) return;
+      if (choice.remember) {
+        this.settings.write({ close_behavior: choice.behavior });
+      }
+      if (choice.behavior === 'tray') {
+        this.hideToTray(win);
+      } else {
+        this.quitting = true;
+        this.dependencies.quitApp?.();
+      }
+    });
+    return true;
   }
 
   /** 写入归一化后的窗口偏好，并返回实际持久化结果。 */
@@ -138,6 +212,10 @@ export class WindowService {
         current.defaultHeight,
       ),
       rememberBounds: preferences?.rememberBounds === true,
+      closeBehavior: normalizeCloseBehavior(
+        preferences?.closeBehavior,
+        current.closeBehavior,
+      ),
     };
     return {
       preferences: normalized,
@@ -145,6 +223,7 @@ export class WindowService {
         default_window_width: normalized.defaultWidth,
         default_window_height: normalized.defaultHeight,
         remember_window_bounds: normalized.rememberBounds,
+        close_behavior: normalized.closeBehavior,
       },
     };
   }
@@ -255,8 +334,12 @@ export class WindowService {
     this.captureWindowBounds(win);
     win.on('move', () => this.captureWindowBounds(win));
     win.on('resize', () => this.captureWindowBounds(win));
-    win.on('close', () => {
+    win.on('close', (event) => {
       this.captureWindowBounds(win);
+      if (this.interceptClose(win)) {
+        event.preventDefault();
+        return;
+      }
       this.persistWindowBounds();
     });
     win.on('closed', () => {

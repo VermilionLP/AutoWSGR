@@ -3,7 +3,7 @@
  * ConfigView —— 设置页纯渲染组件。
  * 接收 ConfigViewObject 填充表单，用户修改后由 Controller 收集。
  */
-import type { GuiUpdateStatus } from '../../types/ipc.js';
+import type { CloseBehavior, GuiUpdateStatus } from '../../types/ipc.js';
 import type { NormalFightTaskConfig } from '../../types/model.js';
 import type { ConfigViewObject } from '../../types/view.js';
 import type {
@@ -133,6 +133,7 @@ export class ConfigView {
   private defaultWindowWidth = element<HTMLInputElement>('cfg-window-width');
   private defaultWindowHeight = element<HTMLInputElement>('cfg-window-height');
   private rememberWindowBounds = element<HTMLInputElement>('cfg-remember-window-bounds');
+  private closeBehavior = element<HTMLSelectElement>('cfg-close-behavior');
 
   private delayMin = element<HTMLInputElement>('cfg-delay-min');
   private delayMinRange = element<HTMLInputElement>('cfg-delay-min-range');
@@ -314,6 +315,7 @@ export class ConfigView {
     this.defaultWindowWidth.value = String(vo.defaultWindowWidth);
     this.defaultWindowHeight.value = String(vo.defaultWindowHeight);
     this.rememberWindowBounds.checked = vo.rememberWindowBounds;
+    this.closeBehavior.value = vo.closeBehavior;
     this.setRangeValue(this.delayMinRange, this.delayMin, vo.operationDelayMin);
     this.setRangeValue(this.delayMaxRange, this.delayMax, vo.operationDelayMax);
     this.dockFullMode.value = String(vo.dockFullMode ?? (vo.dockFullDestroy ? 1 : 0));
@@ -402,6 +404,7 @@ export class ConfigView {
       defaultWindowWidth: Math.trunc(this.clamp(this.defaultWindowWidth.value, 854, 10000, 1280)),
       defaultWindowHeight: Math.trunc(this.clamp(this.defaultWindowHeight.value, 480, 10000, 720)),
       rememberWindowBounds: this.rememberWindowBounds.checked,
+      closeBehavior: this.closeBehavior.value as CloseBehavior,
       operationDelayMin,
       operationDelayMax,
       dockFullMode: Math.trunc(this.clamp(this.dockFullMode.value, 0, 3, 0)),

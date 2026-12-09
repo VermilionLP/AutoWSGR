@@ -1,7 +1,7 @@
 /**
  * 组装主进程服务、注册 IPC，并管理 Electron 生命周期。
  */
-import { app, BrowserWindow, ipcMain, dialog, screen, shell, Menu } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, screen, shell, Menu, Notification, Tray, nativeImage } from 'electron';
 import * as path from 'path';
 import {
   initPythonEnv, clearPythonCache,
@@ -21,6 +21,8 @@ import { GuiSettingsStore } from './services/GuiSettingsStore';
 import { SafePathService } from './services/SafePathService';
 import { SecureFileService } from './services/SecureFileService';
 import { WindowService } from './services/WindowService';
+import { TrayService } from './services/TrayService';
+import { registerTrayIpc } from './ipc/TrayIpc';
 import { SingleInstanceService } from './services/SingleInstanceService';
 import {
   GuiUpdateStateStore,
@@ -267,6 +269,59 @@ const windowService = new WindowService(guiSettingsStore, {
   showMessageBox: options => {
     void dialog.showMessageBox(options);
   },
+  askCloseBehavior: async (win) => {
+    const result = await dialog.showMessageBox(win, {
+      type: 'question',
+      title: '关闭 AutoWSGR',
+      message: '要最小化到托盘继续运行，还是退出程序？',
+      detail: '最小化到托盘后任务会继续执行，可以从托盘图标重新打开窗口；退出会同时停止后端和正在执行的任务。',
+      buttons: ['最小化到托盘', '退出程序', '取消'],
+      defaultId: 0,
+      cancelId: 2,
+      checkboxLabel: '记住我的选择（可在 设置 → 系统 中修改）',
+      noLink: true,
+    });
+    if (result.response === 2) return null;
+    return {
+      behavior: result.response === 0 ? 'tray' : 'quit',
+      remember: result.checkboxChecked,
+    };
+  },
+  notifyMinimizedToTray: () => {
+    trayService.notify({
+      title: 'AutoWSGR 仍在运行',
+      body: '窗口已最小化到托盘，任务会继续执行。点击托盘图标可重新打开。',
+    });
+  },
+  quitApp: () => app.quit(),
+});
+const trayService = new TrayService({
+  iconPath: path.join(appPaths.resourceRoot(), 'resource', 'images', 'logo.png'),
+  createTray: (iconPath, onClick) => {
+    const tray = new Tray(nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 }));
+    tray.on('click', onClick);
+    return {
+      setToolTip: text => tray.setToolTip(text),
+      setContextMenu: template => tray.setContextMenu(Menu.buildFromTemplate(template)),
+      destroy: () => tray.destroy(),
+    };
+  },
+  showMainWindow: () => windowService.showMainWindow(),
+  isMainWindowFocused: () => {
+    const win = windowService.getMainWindow();
+    return Boolean(win && win.isVisible() && win.isFocused());
+  },
+  sendCommand: command => {
+    windowService.sendToRenderer('tray-command', command);
+  },
+  quitApp: () => app.quit(),
+  showNotification: Notification.isSupported()
+    ? (notification, onClick) => {
+      const toast = new Notification({ title: notification.title, body: notification.body });
+      toast.on('click', onClick);
+      toast.show();
+    }
+    : undefined,
 });
 const guiSettingsCommitService = new GuiSettingsCommitService(
   guiConfigurationService,
@@ -362,6 +417,7 @@ registerFileIpc(ipcMain, {
   appRoot,
   userDataRoot,
 });
+registerTrayIpc(ipcMain, trayService);
 registerDeviceIpc(ipcMain, {
   adb: adbService,
   detectEmulator,
@@ -560,6 +616,8 @@ function initializeApplicationLifecycle(): void {
     }
   };
 
+  // Windows 系统通知需要与安装包一致的 AppUserModelId。
+  if (process.platform === 'win32') app.setAppUserModelId('com.autowsgr.gui');
   app.whenReady().then(async () => {
     if (await handleStartupUpdate()) return;
 
@@ -691,6 +749,7 @@ function initializeApplicationLifecycle(): void {
     });
     Menu.setApplicationMenu(null);
     windowService.createWindow();
+    trayService.create();
     const migrationNotice = buildLegacyMigrationNotice(
       legacyMigrationResult,
     );
@@ -707,6 +766,7 @@ function initializeApplicationLifecycle(): void {
   });
 
   app.on('before-quit', (event) => {
+    windowService.markQuitting();
     windowService.captureWindowBounds();
     windowService.persistWindowBounds();
     if (runtimeShutdownComplete) return;

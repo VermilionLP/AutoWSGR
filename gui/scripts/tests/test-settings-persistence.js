@@ -191,6 +191,7 @@ async function runRendererTest(root, tempDirectory) {
     defaultWindowWidth: 1440,
     defaultWindowHeight: 810,
     rememberWindowBounds: true,
+    closeBehavior: 'tray',
     operationDelayMin: 0.4,
     operationDelayMax: 1.6,
     dockFullMode: 0,
@@ -1480,6 +1481,7 @@ async function runRendererTest(root, tempDirectory) {
         default_window_width: request.windowPreferences.defaultWidth,
         default_window_height: request.windowPreferences.defaultHeight,
         remember_window_bounds: request.windowPreferences.rememberBounds,
+        close_behavior: request.windowPreferences.closeBehavior,
         automation: structuredClone(request.automation),
       });
       return {
@@ -1546,6 +1548,7 @@ async function runRendererTest(root, tempDirectory) {
         default_window_width: preferences.defaultWidth,
         default_window_height: preferences.defaultHeight,
         remember_window_bounds: preferences.rememberBounds,
+        close_behavior: preferences.closeBehavior,
       });
       return preferences;
     },
@@ -2472,6 +2475,7 @@ async function runRendererTest(root, tempDirectory) {
     savedGui.remember_window_bounds,
     sample.rememberWindowBounds,
   );
+  rendererAssert.equal(savedGui.close_behavior, sample.closeBehavior);
   rendererAssert.equal(savedGui.preserved_key, 'keep');
   rendererAssert.deepStrictEqual(savedGui.decisive_plan, {
     chapter: 5,
@@ -2700,6 +2704,7 @@ async function runRendererTest(root, tempDirectory) {
     'cfg-window-width',
     'cfg-window-height',
     'cfg-remember-window-bounds',
+    'cfg-close-behavior',
     'cfg-update-mode',
     'cfg-allow-test-updates',
     'cfg-theme-mode',

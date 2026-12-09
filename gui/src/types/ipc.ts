@@ -24,11 +24,23 @@ export type {
   DecisivePlanSettings,
 } from '../shared/decisivePlan.js';
 
+export type CloseBehavior = 'ask' | 'tray' | 'quit';
+
 export interface WindowPreferences {
   defaultWidth: number;
   defaultHeight: number;
   rememberBounds: boolean;
+  closeBehavior: CloseBehavior;
 }
+
+export interface TrayStatus {
+  running: boolean;
+  currentTask: string;
+  remaining: number;
+  connected: boolean;
+}
+
+export type TrayCommand = 'start' | 'stop';
 
 export interface GuiSettingsCommitRequest {
   updateMode: 'auto' | 'manual';
@@ -363,6 +375,9 @@ export interface ElectronBridge {
   connectAdbDevice: (serial: string) => Promise<AdbOperationResult>;
   disconnectAdbDevice: (serial: string) => Promise<AdbOperationResult>;
   captureAdbScreenshot: (serial: string) => Promise<AdbScreenshotResult>;
+  updateTrayStatus: (status: TrayStatus) => void;
+  showNotification: (notification: { title: string; body: string }) => Promise<boolean>;
+  onTrayCommand: (callback: (command: TrayCommand) => void) => () => void;
   getAppRoot: () => Promise<string>;
   getPlansDir: () => Promise<string>;
   getConfigDir: () => Promise<string>;

@@ -123,6 +123,7 @@ function testWindowService() {
     defaultWidth: 854,
     defaultHeight: 720,
     rememberBounds: true,
+    closeBehavior: 'ask',
   });
   service.createWindow();
   assert.equal(createdOptions.width, 1400);
@@ -198,8 +199,92 @@ function testWindowService() {
     defaultWidth: 1440,
     defaultHeight: 810,
     rememberBounds: false,
+    closeBehavior: 'ask',
   });
   assert.equal(webContentsHandlers.has('did-fail-load'), true);
+}
+
+/** 验证关闭按钮：托盘模式隐藏窗口、询问模式按选择处理、退出阶段不再拦截。 */
+async function testWindowCloseBehavior() {
+  fs.mkdirSync(path.join(temporaryDirectory, 'close-behavior'), { recursive: true });
+  const settingsPath = path.join(temporaryDirectory, 'close-behavior', 'gui_settings.json');
+  const settings = new GuiSettingsStore(() => settingsPath, new AtomicFileStore());
+  const handlers = new Map();
+  const calls = [];
+  let choice = null;
+  const fakeWindow = {
+    webContents: { session: { webRequest: { onHeadersReceived() {} } }, on() {} },
+    loadFile: () => Promise.resolve(),
+    on: (event, handler) => handlers.set(event, handler),
+    getNormalBounds: () => ({ x: 0, y: 0, width: 1280, height: 720 }),
+    isDestroyed: () => false,
+    isMinimized: () => false,
+    hide: () => calls.push('hide'),
+    show: () => calls.push('show'),
+    focus: () => calls.push('focus'),
+    restore: () => calls.push('restore'),
+  };
+  const service = new WindowService(settings, {
+    backendPort: 18438,
+    moduleDirectory: temporaryDirectory,
+    createBrowserWindow: () => fakeWindow,
+    getDisplays: () => [{ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }],
+    getAppPath: () => temporaryDirectory,
+    isPackaged: () => false,
+    resourceRoot: () => temporaryDirectory,
+    showMessageBox: () => {},
+    askCloseBehavior: async () => {
+      calls.push('ask');
+      return choice;
+    },
+    notifyMinimizedToTray: () => calls.push('tray-hint'),
+    quitApp: () => calls.push('quit'),
+  });
+  service.createWindow();
+  const close = () => {
+    let prevented = false;
+    handlers.get('close')({ preventDefault: () => { prevented = true; } });
+    return prevented;
+  };
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+
+  // 默认每次询问；取消时窗口保持打开。
+  assert.equal(close(), true);
+  await flush();
+  assert.deepEqual(calls, ['ask']);
+
+  // 选择托盘但不记住：隐藏一次，仍是询问模式。
+  calls.length = 0;
+  choice = { behavior: 'tray', remember: false };
+  assert.equal(close(), true);
+  await flush();
+  assert.deepEqual(calls, ['ask', 'hide', 'tray-hint']);
+  assert.equal(service.getPreferences().closeBehavior, 'ask');
+
+  // 记住“最小化到托盘”后不再询问，托盘提示只出现一次。
+  calls.length = 0;
+  choice = { behavior: 'tray', remember: true };
+  close();
+  await flush();
+  assert.equal(service.getPreferences().closeBehavior, 'tray');
+  calls.length = 0;
+  assert.equal(close(), true);
+  assert.deepEqual(calls, ['hide']);
+
+  service.showMainWindow();
+  assert.deepEqual(calls, ['hide', 'show', 'focus']);
+
+  // 选择退出：交给应用退出流程，之后的关闭不再拦截。
+  service.setPreferences({ closeBehavior: 'ask' });
+  calls.length = 0;
+  choice = { behavior: 'quit', remember: false };
+  assert.equal(close(), true);
+  await flush();
+  assert.deepEqual(calls, ['ask', 'quit']);
+  assert.equal(close(), false);
+
+  assert.equal(service.setPreferences({ closeBehavior: 'bogus' }).closeBehavior, 'ask');
+  assert.equal(service.setPreferences({ closeBehavior: 'quit' }).closeBehavior, 'quit');
 }
 
 /** 验证 GUI 设置读取、损坏回退和浅合并格式。 */
@@ -816,7 +901,56 @@ function testGuiSettingsCommitService() {
   );
 }
 
+/** 验证托盘提示文字、菜单可用状态、命令转发和只在窗口不在前台时通知。 */
+function testTrayService() {
+  const { TrayService } = require('../../../dist/electron/services/TrayService');
+  const tray = { tooltip: '', menu: [] };
+  const calls = [];
+  let focused = true;
+  const service = new TrayService({
+    iconPath: 'logo.png',
+    createTray: () => ({
+      setToolTip: text => { tray.tooltip = text; },
+      setContextMenu: template => { tray.menu = template; },
+      destroy: () => calls.push('destroy'),
+    }),
+    showMainWindow: () => calls.push('show'),
+    isMainWindowFocused: () => focused,
+    sendCommand: command => calls.push(`command:${command}`),
+    quitApp: () => calls.push('quit'),
+    showNotification: (notification, onClick) => {
+      calls.push(`notify:${notification.title}`);
+      onClick();
+    },
+  });
+  service.create();
+  assert.equal(tray.tooltip, 'AutoWSGR · 未连接');
+  const item = label => tray.menu.find(entry => entry.label === label);
+  assert.equal(item('开始任务队列').enabled, false);
+
+  service.updateStatus({ running: false, currentTask: '', remaining: 2, connected: true });
+  assert.equal(tray.tooltip, 'AutoWSGR · 空闲（队列 2 项）');
+  assert.equal(item('开始任务队列').enabled, true);
+  assert.equal(item('停止当前任务').enabled, false);
+  item('开始任务队列').click();
+
+  service.updateStatus({ running: true, currentTask: '困难驱逐', remaining: 2, connected: true });
+  assert.equal(tray.tooltip, 'AutoWSGR · 运行中：困难驱逐（剩余 2）');
+  item('停止当前任务').click();
+  item('退出 AutoWSGR').click();
+  assert.deepEqual(calls, ['command:start', 'command:stop', 'quit']);
+
+  calls.length = 0;
+  assert.equal(service.notify({ title: '完成', body: '' }), false, '窗口在前台时不通知');
+  focused = false;
+  assert.equal(service.notify({ title: '完成', body: '' }), true);
+  assert.deepEqual(calls, ['notify:完成', 'show']);
+  service.destroy();
+}
+
 module.exports = {
+  testTrayService,
+  testWindowCloseBehavior,
   testWindowService,
   testGuiSettingsStore,
   testGuiConfigurationService,

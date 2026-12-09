@@ -326,6 +326,7 @@ export class ConfigController {
       defaultWidth: 1280,
       defaultHeight: 720,
       rememberBounds: false,
+      closeBehavior: 'ask' as const,
     };
     const vo: ConfigViewObject = {
       emulatorType: cfg.emulator.type,
@@ -390,6 +391,7 @@ export class ConfigController {
       defaultWindowWidth: windowPreferences.defaultWidth,
       defaultWindowHeight: windowPreferences.defaultHeight,
       rememberWindowBounds: windowPreferences.rememberBounds,
+      closeBehavior: windowPreferences.closeBehavior,
       operationDelayMin: cfg.operation_delay_min,
       operationDelayMax: cfg.operation_delay_max,
       dockFullMode: cfg.dock_full_mode,
@@ -469,6 +471,7 @@ export class ConfigController {
           defaultWidth: collected.defaultWindowWidth,
           defaultHeight: collected.defaultWindowHeight,
           rememberBounds: collected.rememberWindowBounds,
+          closeBehavior: collected.closeBehavior,
         },
         automation: candidateModel.currentGuiAutomation,
         usersettingsYaml: candidateModel.toYaml(),
