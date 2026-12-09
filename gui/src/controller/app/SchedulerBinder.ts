@@ -92,6 +92,10 @@ export class SchedulerBinder {
         this.host.refreshNormalFightRemaining();
       },
 
+      onErrorNotice: (notice, level) => {
+        Logger.notice(level, notice, 'scheduler');
+      },
+
       onConnectionChange: (connected) => {
         this.runtime.setConnection(connected);
         this.host.updateOpsAvailability(connected);

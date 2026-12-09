@@ -40,6 +40,11 @@ import {
   uniqueNormalFightTasks,
 } from '../../shared/normalFightQuota.js';
 import { Logger } from '../../utils/Logger';
+import {
+  actionsForCode,
+  noticeFromResponse,
+  type ErrorNotice,
+} from '../../shared/errorHints.js';
 
 /** 把后端任务视图转换为 GUI 既有的 SchedulerTask 形状。 */
 export function toSchedulerTask(view: SchedulerTaskView): SchedulerTask {
@@ -111,6 +116,10 @@ export class Scheduler {
   private waiting: SchedulerWaitingTask[] = [];
   private completelyIdle = false;
   private quotas: QuotaSnapshot | null = null;
+  /** 最近一次系统启动失败的原因（带错误码时用于提示和处理按钮）。 */
+  private _lastStartError: ErrorNotice | null = null;
+  /** 逻辑任务名称，用于任务失败提示（失败事件只带 logical_id）。 */
+  private readonly logicalNames = new Map<string, string>();
   /** 入队请求串行发送，保证同一批任务在后端的顺序与调用顺序一致。 */
   private commandChain: Promise<unknown> = Promise.resolve();
 
@@ -175,10 +184,24 @@ export class Scheduler {
 
   // ── 系统生命周期 ──
 
+  /** 最近一次系统启动失败的原因；成功启动后为 null。 */
+  get lastStartError(): ErrorNotice | null {
+    return this._lastStartError;
+  }
+
   /** 启动系统 (连接模拟器 + 启动游戏)，成功后订阅调度器事件。 */
   async start(configPath?: string): Promise<boolean> {
     const resp = await this.api.systemStart(configPath, 300_000);
-    if (!resp.success) return false;
+    if (!resp.success) {
+      this._lastStartError = noticeFromResponse(resp, '系统启动失败') ?? {
+        code: 'UNKNOWN',
+        message: describeFailure(resp, '系统启动失败'),
+        hint: null,
+        actions: actionsForCode('UNKNOWN'),
+      };
+      return false;
+    }
+    this._lastStartError = null;
     this.attach();
     return true;
   }
@@ -335,7 +358,12 @@ export class Scheduler {
       .then(async () => {
         const response = await command();
         if (!response.success) {
-          this.emitLog('warn', `${label}失败: ${describeFailure(response)}`);
+          const notice = noticeFromResponse(response);
+          if (notice && this.callbacks.onErrorNotice) {
+            this.callbacks.onErrorNotice({ ...notice, message: `${label}失败：${notice.message}` }, 'warn');
+          } else {
+            this.emitLog('warn', `${label}失败: ${describeFailure(response)}`);
+          }
         }
       })
       .catch(error => {
@@ -365,6 +393,16 @@ export class Scheduler {
     this.callbacks.onStatusChange?.(status);
   }
 
+  private rememberNames(tasks: readonly SchedulerTask[]): void {
+    for (const task of tasks) this.logicalNames.set(task.logicalId, task.name);
+    // 名称表只用于失败提示，限制大小避免长时间运行无限增长。
+    while (this.logicalNames.size > 500) {
+      const oldest = this.logicalNames.keys().next().value;
+      if (oldest === undefined) break;
+      this.logicalNames.delete(oldest);
+    }
+  }
+
   private applySnapshot(snapshot: SchedulerSnapshot): void {
     this.systemActive = snapshot.system_active;
     this._paused = snapshot.paused;
@@ -373,6 +411,11 @@ export class Scheduler {
     this.waiting = (snapshot.waiting ?? []).map(toWaitingTask);
     this.completelyIdle = snapshot.completely_idle;
     this.quotas = snapshot.quotas;
+    this.rememberNames([
+      ...(this.currentTask ? [this.currentTask] : []),
+      ...this.queue,
+      ...this.waiting.map(item => item.task),
+    ]);
     this.setStatus(this.connected || this.systemActive ? snapshot.status : 'not_connected');
     if (snapshot.progress && this.currentTask) {
       this.callbacks.onProgressUpdate?.(this.currentTask.id, {
@@ -413,6 +456,15 @@ export class Scheduler {
         );
         return;
       case 'logical_task_completed':
+        if (!event.success && event.error && event.error_code && this.callbacks.onErrorNotice) {
+          const name = this.logicalNames.get(event.logical_id);
+          this.callbacks.onErrorNotice({
+            code: event.error_code,
+            message: `${name ? `任务「${name}」` : '任务'}失败：${event.error}`,
+            hint: event.error_hint ?? null,
+            actions: actionsForCode(event.error_code),
+          }, 'error');
+        }
         this.callbacks.onLogicalTaskCompleted?.(
           event.logical_id,
           event.success,
@@ -428,6 +480,11 @@ export class Scheduler {
         this.currentTask = event.current_task ? toSchedulerTask(event.current_task) : null;
         this.queue = (event.queue ?? []).map(toSchedulerTask);
         this.waiting = (event.waiting ?? []).map(toWaitingTask);
+        this.rememberNames([
+          ...(this.currentTask ? [this.currentTask] : []),
+          ...this.queue,
+          ...this.waiting.map(item => item.task),
+        ]);
         this.completelyIdle = this.currentTask === null
           && this.queue.length === 0
           && this.waiting.length === 0

@@ -133,12 +133,17 @@ def test_http_error_has_code_and_detail(monkeypatch: pytest.MonkeyPatch) -> None
 
 
 def test_scheduler_events_carry_error_code() -> None:
-    from autowsgr.scheduler.service.service import _error_code
+    from autowsgr.scheduler.service.service import _error_fields
 
-    assert _error_code(True, None) is None
-    assert _error_code(False, None) is None
-    assert _error_code(False, 'dock is full') == 'DOCK_FULL'
-    assert _error_code(False, "device 'emulator-5554' not found") == 'EMULATOR_NOT_FOUND'
+    assert _error_fields(True, None) == {'error_code': None, 'error_hint': None}
+    assert _error_fields(False, None) == {'error_code': None, 'error_hint': None}
+    dock = _error_fields(False, 'dock is full')
+    assert dock['error_code'] == 'DOCK_FULL'
+    assert dock['error_hint']
+    assert (
+        _error_fields(False, "device 'emulator-5554' not found")['error_code']
+        == 'EMULATOR_NOT_FOUND'
+    )
     assert classify_text('') is ErrorCode.UNKNOWN
-    assert 'error_code' in TaskCompletedEvent.model_fields
-    assert 'error_code' in LogicalTaskCompletedEvent.model_fields
+    for event in (TaskCompletedEvent, LogicalTaskCompletedEvent):
+        assert {'error_code', 'error_hint'} <= set(event.model_fields)

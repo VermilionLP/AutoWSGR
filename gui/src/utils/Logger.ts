@@ -13,13 +13,20 @@
  *   Logger.debug('仅调试模式可见');
  */
 
+import type { ErrorNotice } from '../shared/errorHints.js';
+
 type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 interface LoggerOptions {
   /** electronBridge.appendFile — 向文件追加写入 */
   appendFile: (path: string, content: string) => Promise<void>;
-  /** UI 日志回调 (level, channel, message) */
-  uiCallback: (level: string, channel: string, message: string) => void;
+  /** UI 日志回调 (level, channel, message, notice?) */
+  uiCallback: (
+    level: string,
+    channel: string,
+    message: string,
+    notice?: Pick<ErrorNotice, 'hint' | 'actions'>,
+  ) => void;
   /** 日志文件存放目录（绝对路径） */
   logDir: string;
 }
@@ -88,11 +95,26 @@ class LoggerImpl {
     });
   }
 
-  private log(level: LogLevel, channel: string, message: string, showInUi = true): void {
+  /** 记录带错误码的失败：日志面板显示建议和处理按钮，文件中附上建议原文。 */
+  notice(level: 'warn' | 'error', notice: ErrorNotice, channel = 'GUI'): void {
+    const fileText = notice.hint
+      ? `[${notice.code}] ${notice.message}｜${notice.hint}`
+      : `[${notice.code}] ${notice.message}`;
+    this.log(level, channel, notice.message, true, notice, fileText);
+  }
+
+  private log(
+    level: LogLevel,
+    channel: string,
+    message: string,
+    showInUi = true,
+    notice?: Pick<ErrorNotice, 'hint' | 'actions'>,
+    fileText: string = message,
+  ): void {
     const ts = formatTimestamp();
 
     // 1. 文件
-    this.buffer.push(`${ts} | ${level.toUpperCase().padEnd(5)} | ${channel} | ${message}\n`);
+    this.buffer.push(`${ts} | ${level.toUpperCase().padEnd(5)} | ${channel} | ${fileText}\n`);
     // 缓冲区超过 50 条立即 flush
     if (this.buffer.length >= 50) this.flush();
 
@@ -106,7 +128,7 @@ class LoggerImpl {
     }
 
     // 3. UI
-    if (showInUi) this.opts?.uiCallback(level, channel, message);
+    if (showInUi) this.opts?.uiCallback(level, channel, message, notice);
   }
 }
 

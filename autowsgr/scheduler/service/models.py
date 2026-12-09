@@ -272,6 +272,7 @@ class TaskCompletedEvent(BaseModel):
         default=None,
         description='错误码 (autowsgr.infra.error_codes.ErrorCode)，仅失败时提供',
     )
+    error_hint: str | None = Field(default=None, description='面向用户的下一步建议，仅失败时提供')
 
 
 class LogicalTaskCompletedEvent(BaseModel):
@@ -285,6 +286,7 @@ class LogicalTaskCompletedEvent(BaseModel):
         default=None,
         description='错误码 (autowsgr.infra.error_codes.ErrorCode)，仅失败时提供',
     )
+    error_hint: str | None = Field(default=None, description='面向用户的下一步建议，仅失败时提供')
     counted_round: bool = False
     reason: CompletionReason
 

@@ -197,3 +197,69 @@ export function showAlert(title: string, message = ''): Promise<void> {
     overlay.addEventListener('keydown', onKey);
   });
 }
+
+export interface DialogChoice<T extends string> {
+  id: T;
+  label: string;
+  primary?: boolean;
+}
+
+/**
+ * 弹出带多个操作按钮的提示框，返回所选按钮的 id；“关闭”或 Esc 返回 null。
+ * 复用通用对话框，临时替换操作区按钮，关闭后还原。
+ */
+export function showChoice<T extends string>(
+  title: string,
+  message: string,
+  choices: readonly DialogChoice<T>[],
+): Promise<T | null> {
+  const overlay = document.getElementById('generic-prompt')!;
+  const titleEl = document.getElementById('generic-prompt-title')!;
+  const msgEl = document.getElementById('generic-prompt-message')!;
+  const inputEl = document.getElementById(
+    'generic-prompt-input',
+  ) as HTMLInputElement;
+  const okBtn = document.getElementById('generic-prompt-ok')!;
+  const cancelBtn = document.getElementById('generic-prompt-cancel')!;
+  const actions = okBtn.parentElement!;
+
+  titleEl.textContent = title;
+  msgEl.textContent = message;
+  msgEl.style.display = message ? '' : 'none';
+  msgEl.style.whiteSpace = 'pre-line';
+  inputEl.style.display = 'none';
+  okBtn.style.display = 'none';
+  cancelBtn.style.display = 'none';
+
+  const buttons = [
+    ...choices.map(choice => ({ id: choice.id as T | null, label: choice.label, primary: choice.primary })),
+    { id: null as T | null, label: '关闭', primary: false },
+  ].map(({ id, label, primary }) => {
+    const button = document.createElement('button');
+    button.className = primary ? 'btn btn-primary' : 'btn';
+    button.textContent = label;
+    button.dataset.choice = id ?? '';
+    actions.appendChild(button);
+    return { id, button };
+  });
+  overlay.style.display = '';
+  buttons[0]?.button.focus();
+
+  return new Promise<T | null>((resolve) => {
+    const finish = (value: T | null) => {
+      overlay.style.display = 'none';
+      okBtn.style.display = '';
+      msgEl.style.whiteSpace = '';
+      for (const { button } of buttons) button.remove();
+      overlay.removeEventListener('keydown', onKey);
+      resolve(value);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      closeDialogOnEscape(event, () => finish(null));
+    };
+    for (const { id, button } of buttons) {
+      button.addEventListener('click', () => finish(id));
+    }
+    overlay.addEventListener('keydown', onKey);
+  });
+}

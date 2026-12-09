@@ -3,7 +3,9 @@
  * connection —— 后端连接与系统启动逻辑。
  */
 import type { StartupHost } from '../contracts.js';
+import { ERROR_ACTION_LABELS } from '../../shared/errorHints.js';
 import { Logger } from '../../utils/Logger';
+import { showChoice } from '../../view/shared/DialogHelper';
 
 /** 等待后端 HTTP 服务就绪, 然后启动系统 */
 export function waitForBackendAndConnect(host: StartupHost, retries = 30): void {
@@ -12,7 +14,7 @@ export function waitForBackendAndConnect(host: StartupHost, retries = 30): void 
       // 先订阅调度器事件，模拟器未连接时队列也能正常显示和编辑。
       host.scheduler.connect();
       Logger.info('后端服务就绪，正在连接模拟器…');
-      void startSystem(host);
+      void startSystem(host, { interactive: true });
     } else if (retries > 0) {
       setTimeout(() => waitForBackendAndConnect(host, retries - 1), 1000);
     } else {
@@ -29,8 +31,39 @@ export function waitForBackendAndConnect(host: StartupHost, retries = 30): void 
   });
 }
 
+/**
+ * 启动失败时提示原因、建议和处理按钮。
+ * 仅首次启动弹出对话框；保存设置、心跳重连等后续尝试只写入日志面板，避免反复打断。
+ */
+function reportStartFailure(host: StartupHost, interactive: boolean): void {
+  const notice = host.scheduler.lastStartError;
+  if (!notice) {
+    Logger.error('系统启动失败 (模拟器连接/游戏启动异常)');
+    return;
+  }
+  Logger.notice('error', notice);
+  if (!interactive) return;
+  const message = notice.hint ? `${notice.message}
+
+${notice.hint}` : notice.message;
+  void showChoice(
+    '系统启动失败',
+    message,
+    notice.actions.map((action, index) => ({
+      id: action,
+      label: ERROR_ACTION_LABELS[action],
+      primary: index === 0,
+    })),
+  ).then((action) => {
+    if (action) host.handleErrorAction(action);
+  });
+}
+
 /** 向后端发送 system/start (连接模拟器+启动游戏) */
-export async function startSystem(host: StartupHost): Promise<boolean> {
+export async function startSystem(
+  host: StartupHost,
+  options: { interactive?: boolean } = {},
+): Promise<boolean> {
   const configPath = host.configDir
     ? `${host.configDir.replace(/\\/g, '/')}/usersettings.yaml`
     : undefined;
@@ -43,7 +76,7 @@ export async function startSystem(host: StartupHost): Promise<boolean> {
       Logger.info('后端调度器已就绪，自动化设置已同步');
       host.startHeartbeat();
     } else {
-      Logger.error('系统启动失败 (模拟器连接/游戏启动异常)');
+      reportStartFailure(host, options.interactive === true);
     }
     host.renderMain();
     return ok;

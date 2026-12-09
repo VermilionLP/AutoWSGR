@@ -40,6 +40,7 @@ import {
 } from '../migration/MigrationConflictController';
 
 import { SchedulerBinder } from './SchedulerBinder';
+import type { ErrorAction } from '../../shared/errorHints.js';
 import { AutomationSync } from './AutomationSync';
 import { ConfigController } from './ConfigController';
 import { CurrentFleetController } from './CurrentFleetController';
@@ -150,6 +151,19 @@ export class AppController {
     });
   }
 
+  /** 执行错误提示中的处理操作。 */
+  private handleErrorAction(action: ErrorAction): void {
+    switch (action) {
+      case 'reconnect':
+        Logger.info('正在重新连接模拟器…');
+        void this.startupCtrl?.startSystem();
+        return;
+      case 'open_settings':
+        void this.navigationCtrl.switchPage('config');
+        return;
+    }
+  }
+
   /** 初始化：绑定事件、渲染初始状态、自动连接后端 */
   init(): void {
     applyTheme();
@@ -157,6 +171,7 @@ export class AppController {
     this.navigationCtrl.bindNavigation();
     this.navigationCtrl.bindPlanNavigation();
     this.bindQueueActions();
+    this.mainView.onLogAction = action => this.handleErrorAction(action);
     this.schedulerBinder.bindSchedulerCallbacks();
 
     this.decisivePlanCtrl.bindActions();
@@ -299,10 +314,17 @@ export class AppController {
       initLogger: (b) => {
         Logger.init({
           appendFile: b.appendFile.bind(b),
-          uiCallback: (level, channel, message) => {
+          uiCallback: (level, channel, message, notice) => {
             const now = new Date();
             const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
-            this.mainView.appendLog({ time, level, channel, message });
+            this.mainView.appendLog({
+              time,
+              level,
+              channel,
+              message,
+              hint: notice?.hint ?? null,
+              actions: notice?.actions,
+            });
           },
           logDir: `${this.configDir}/logs`,
         });
@@ -343,6 +365,7 @@ export class AppController {
       },
       renderMain: () => this.renderMain(),
       startHeartbeat: () => this.startupCtrl.startHeartbeat(),
+      handleErrorAction: action => this.handleErrorAction(action),
     });
 
     // 回填 startupCtrl 引用

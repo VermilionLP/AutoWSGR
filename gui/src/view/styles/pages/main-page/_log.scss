@@ -221,3 +221,17 @@
     padding-left: 6px;
   }
 }
+
+/* 带错误码的失败：下一步建议与处理按钮 */
+.log-hint {
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.log-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}

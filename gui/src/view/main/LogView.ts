@@ -2,6 +2,11 @@
 import type { LogEntryVO } from '../../types/view.js';
 
 /** 每种日志级别对应的 SVG 图标 (16x16) */
+import {
+  ERROR_ACTION_LABELS,
+  type ErrorAction,
+} from '../../shared/errorHints.js';
+
 const LOG_ICONS: Record<string, string> = {
   debug:    '<svg class="log-icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M4.5 1a.5.5 0 0 0-.5.5v1.02a4.5 4.5 0 0 0-1.87 1.16L.94 2.94a.5.5 0 1 0-.38.92l1.2.5A4.5 4.5 0 0 0 1.5 5.5H.5a.5.5 0 0 0 0 1h1.05a4.5 4.5 0 0 0 .55 1.53l-1.16.48a.5.5 0 1 0 .38.92l1.19-.49a4.5 4.5 0 0 0 1.99 1.56v.5a.5.5 0 0 0 1 0v-.16A4.5 4.5 0 0 0 8 11.5a4.5 4.5 0 0 0 2-.44v.44a.5.5 0 0 0 1 0v-.78a4.5 4.5 0 0 0 1.69-1.28l1.19.49a.5.5 0 1 0 .38-.92l-1.16-.48A4.5 4.5 0 0 0 13.5 7h.5a.5.5 0 0 0 0-1h-1a4.5 4.5 0 0 0-.26-1.14l1.2-.5a.5.5 0 1 0-.38-.92l-1.19.74A4.5 4.5 0 0 0 11 2.52V1.5a.5.5 0 0 0-1 0v.68A4.5 4.5 0 0 0 8 1.5a4.5 4.5 0 0 0-2 .68V1.5a.5.5 0 0 0-.5-.5zM8 3a3.5 3.5 0 0 1 3.5 3.5v1A3.5 3.5 0 0 1 8 11a3.5 3.5 0 0 1-3.5-3.5v-1A3.5 3.5 0 0 1 8 3z"/></svg>',
   info:     '<svg class="log-icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm0 1a6 6 0 1 1 0 12A6 6 0 0 1 8 2zm0 3a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5zM7 7.5a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5v3.5h.5a.5.5 0 0 1 0 1h-2a.5.5 0 0 1 0-1H8V8h-.5a.5.5 0 0 1-.5-.5z"/></svg>',
@@ -26,9 +31,17 @@ export class LogView {
     'taskkill adb', 'Detector', 'cap_method=',
   ];
 
+  /** 日志条目中处理按钮的点击回调（由 MainView 透传给 Controller）。 */
+  onAction: ((action: ErrorAction) => void) | null = null;
+
   constructor() {
     this.logContainer = document.getElementById('log-container')!;
     this.initLogFilters();
+    this.logContainer.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest('.log-action-btn') as HTMLElement | null;
+      const action = button?.dataset.action as ErrorAction | undefined;
+      if (action) this.onAction?.(action);
+    });
   }
 
   private initLogFilters(): void {
@@ -130,6 +143,13 @@ export class LogView {
           `<span class="log-channel">${this.esc(entry.channel)}</span>` +
         `</div>` +
         `<div class="log-msg">${msgHtml}</div>` +
+        (entry.hint ? `<div class="log-hint">${this.esc(entry.hint)}</div>` : '') +
+        (entry.actions && entry.actions.length > 0
+          ? `<div class="log-actions">${entry.actions.map(action => (
+            `<button class="btn btn-small log-action-btn" data-action="${action}">`
+            + `${ERROR_ACTION_LABELS[action]}</button>`
+          )).join('')}</div>`
+          : '') +
       `</div>`;
 
     this.logContainer.appendChild(div);

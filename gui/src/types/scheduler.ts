@@ -143,4 +143,9 @@ export interface SchedulerCallbacks {
   onExpeditionTimerTick?: (remainingSeconds: number) => void;
   /** 后端每日额度变化（用于刷新自动出征剩余次数显示） */
   onQuotaChange?: () => void;
+  /** 带错误码的失败（命令被拒绝、任务失败），用于展示建议和处理按钮 */
+  onErrorNotice?: (
+    notice: import('../shared/errorHints.js').ErrorNotice,
+    level: 'warn' | 'error',
+  ) => void;
 }

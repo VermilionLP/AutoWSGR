@@ -4804,6 +4804,19 @@
             "description": "错误码 (autowsgr.infra.error_codes.ErrorCode)，仅失败时提供",
             "title": "Error Code"
           },
+          "error_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "面向用户的下一步建议，仅失败时提供",
+            "title": "Error Hint"
+          },
           "counted_round": {
             "default": false,
             "title": "Counted Round",
@@ -5008,6 +5021,19 @@
             "default": null,
             "description": "错误码 (autowsgr.infra.error_codes.ErrorCode)，仅失败时提供",
             "title": "Error Code"
+          },
+          "error_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "面向用户的下一步建议，仅失败时提供",
+            "title": "Error Hint"
           }
         },
         "required": [

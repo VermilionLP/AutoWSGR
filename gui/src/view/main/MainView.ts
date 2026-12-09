@@ -4,6 +4,7 @@
  * 持有日志、任务队列、状态栏和当前舰队四个子视图，
  * 对外 API 保持不变，Controller 无需感知内部拆分。
  */
+import type { ErrorAction } from '../../shared/errorHints.js';
 import type { MainViewObject, LogEntryVO } from '../../types/view.js';
 import { LogView } from './LogView';
 import { TaskQueueView } from './TaskQueueView';
@@ -79,6 +80,11 @@ export class MainView {
 
   appendLog(entry: LogEntryVO): void {
     this.logView.appendLog(entry);
+  }
+
+  /** 日志条目中“重新连接 / 打开设置 / 导出诊断包”等按钮的回调。 */
+  set onLogAction(handler: ((action: ErrorAction) => void) | null) {
+    this.logView.onAction = handler;
   }
 
   setDebugMode(on: boolean): void {

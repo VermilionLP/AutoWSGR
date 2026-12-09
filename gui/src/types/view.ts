@@ -167,6 +167,10 @@ export interface LogEntryVO {
   level: string;
   channel: string;
   message: string;
+  /** 后端给出的下一步建议（带错误码的失败） */
+  hint?: string | null;
+  /** 可点击的处理操作 */
+  actions?: readonly import('../shared/errorHints.js').ErrorAction[];
 }
 
 export interface FleetRuleDraftViewObject {

@@ -17,6 +17,7 @@ const entries = [
   'src/controller/app/AutomationSync.ts',
   'src/controller/app/AutomaticDecisiveTask.ts',
   'src/controller/taskGroup/queueLoader.ts',
+  'src/shared/errorHints.ts',
 ];
 const modules = await Promise.all(entries.map(async entry => {
   const result = await esbuild.build({
@@ -35,6 +36,7 @@ const [
   automationSyncModule,
   automaticDecisive,
   queueLoaderModule,
+  errorHintsModule,
 ] = modules;
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -329,6 +331,77 @@ assert.equal(schedulerModule.describeFailure(null, 'X'), 'X');
     async schedulerStop() { return { success: false, error: '后端在 30 秒内未确认任务结束' }; },
   }));
   await assert.rejects(rejecting.stopRunning(), /30 秒内未确认/);
+}
+
+// 错误码 → 提示与处理按钮（文案来自后端）。
+{
+  const notice = errorHintsModule.noticeFromResponse({
+    success: false,
+    error: "找不到模拟器（device 'emulator-5554' not found）",
+    code: 'EMULATOR_NOT_FOUND',
+    hint: '请先打开模拟器',
+  });
+  assert.deepEqual(notice, {
+    code: 'EMULATOR_NOT_FOUND',
+    message: "找不到模拟器（device 'emulator-5554' not found）",
+    hint: '请先打开模拟器',
+    actions: ['reconnect', 'open_settings'],
+  });
+  assert.equal(errorHintsModule.noticeFromResponse({ success: false, error: 'x' }), null, '没有错误码时不构造提示');
+  assert.deepEqual(errorHintsModule.actionsForCode('DOCK_FULL'), []);
+  assert.deepEqual(errorHintsModule.actionsForCode('SOMETHING_NEW'), errorHintsModule.actionsForCode('UNKNOWN'));
+  assert.equal(
+    errorHintsModule.noticeFromResponse({ detail: '系统还未启动', code: 'SYSTEM_NOT_STARTED', hint: 'h' }).message,
+    '系统还未启动',
+    'HTTP 错误体使用 detail 作为说明',
+  );
+}
+
+// 系统启动失败保留错误码与建议；失败的命令与任务以结构化提示上报。
+{
+  const api = createFakeApi({
+    async systemStart() {
+      return { success: false, error: '找不到模拟器', code: 'EMULATOR_NOT_FOUND', hint: '请先打开模拟器' };
+    },
+    async schedulerStart() {
+      return { success: false, detail: '系统还未启动', code: 'SYSTEM_NOT_STARTED', hint: '点击重新连接' };
+    },
+  });
+  const scheduler = new schedulerModule.Scheduler(api);
+  const notices = [];
+  scheduler.setCallbacks({ onErrorNotice: (notice, level) => notices.push([level, notice]) });
+  assert.equal(await scheduler.start(), false);
+  assert.equal(scheduler.lastStartError.code, 'EMULATOR_NOT_FOUND');
+  assert.equal(scheduler.lastStartError.hint, '请先打开模拟器');
+  assert.deepEqual(scheduler.lastStartError.actions, ['reconnect', 'open_settings']);
+
+  scheduler.startConsuming();
+  await wait(10);
+  assert.equal(notices[0][0], 'warn');
+  assert.equal(notices[0][1].message, '开始执行队列失败：系统还未启动');
+  assert.equal(notices[0][1].hint, '点击重新连接');
+
+  api.callbacks.onSchedulerEvent({ type: 'queue_change', queue: [taskView('p', { logical_id: 'L9', name: '自动出征·8-5' })], waiting: [], current_task: null });
+  api.callbacks.onSchedulerEvent({
+    type: 'logical_task_completed',
+    logical_id: 'L9',
+    success: false,
+    error: 'dock is full',
+    error_code: 'DOCK_FULL',
+    error_hint: '清理船坞',
+    counted_round: false,
+    reason: 'failed',
+  });
+  assert.deepEqual(notices[1], ['error', {
+    code: 'DOCK_FULL',
+    message: '任务「自动出征·8-5」失败：dock is full',
+    hint: '清理船坞',
+    actions: [],
+  }]);
+
+  const ok = new schedulerModule.Scheduler(createFakeApi());
+  assert.equal(await ok.start(), true);
+  assert.equal(ok.lastStartError, null);
 }
 
 // ════════════════════════════════════════

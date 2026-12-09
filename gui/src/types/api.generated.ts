@@ -2448,6 +2448,12 @@ export interface components {
              */
             error_code?: string | null;
             /**
+             * Error Hint
+             * @description 面向用户的下一步建议，仅失败时提供
+             * @default null
+             */
+            error_hint?: string | null;
+            /**
              * Counted Round
              * @default false
              */
@@ -2548,6 +2554,12 @@ export interface components {
              * @default null
              */
             error_code?: string | null;
+            /**
+             * Error Hint
+             * @description 面向用户的下一步建议，仅失败时提供
+             * @default null
+             */
+            error_hint?: string | null;
         };
         /** @description WebSocket /ws/events 推送的调度事件 */
         SchedulerEvent: components["schemas"]["SnapshotEvent"] | components["schemas"]["StatusChangeEvent"] | components["schemas"]["ProgressUpdateEvent"] | components["schemas"]["TaskCompletedEvent"] | components["schemas"]["LogicalTaskCompletedEvent"] | components["schemas"]["LogicalTaskCanceledEvent"] | components["schemas"]["QueueChangeEvent"] | components["schemas"]["ExpeditionTimerTickEvent"] | components["schemas"]["QuotaChangeEvent"] | components["schemas"]["LogEvent"];

@@ -1,4 +1,5 @@
 /** 定义跨 Controller 流程共享的宿主能力，避免流程模块反向依赖主 Controller。 */
+import type { ErrorAction } from '../shared/errorHints.js';
 import type { ConfigModel } from '../model/ConfigModel.js';
 import type { MapData } from '../model/MapDataLoader.js';
 import type { PlanModel } from '../model/PlanModel.js';
@@ -60,4 +61,6 @@ export interface StartupHost {
   bindBackendLog(bridge: StartupGateway): void;
   renderMain(): void;
   startHeartbeat(): void;
+  /** 执行错误提示中的处理操作（重新连接、打开设置等）。 */
+  handleErrorAction(action: ErrorAction): void;
 }
