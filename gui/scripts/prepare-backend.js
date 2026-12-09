@@ -55,17 +55,42 @@ function run(command, args, options = {}) {
   }
 }
 
-/** 优先使用 PATH 上的 uv，其次 `python -m uv`。 */
+/** `pip install --user uv` 把 uv.exe 装到 %APPDATA%\Python\PythonXY\Scripts，该目录通常不在 PATH 上。 */
+function userScriptsUvCandidates() {
+  if (process.platform !== 'win32' || !process.env.APPDATA) return [];
+  const root = path.join(process.env.APPDATA, 'Python');
+  if (!fs.existsSync(root)) return [];
+  return fs
+    .readdirSync(root)
+    .filter((name) => /^Python3\d+$/.test(name))
+    .sort()
+    .reverse()
+    .map((name) => path.join(root, name, 'Scripts', 'uv.exe'))
+    .filter((file) => fs.existsSync(file))
+    .map((file) => [file, []]);
+}
+
+/** 优先使用 PATH 上的 uv，其次 `python -m uv`、`py -3 -m uv`，最后是用户级 pip 安装的 uv.exe。 */
 function resolveUv() {
+  const isWin = process.platform === 'win32';
   const candidates = [
     ['uv', []],
-    [process.platform === 'win32' ? 'python' : 'python3', ['-m', 'uv']],
+    [isWin ? 'python' : 'python3', ['-m', 'uv']],
+    ...(isWin ? [['py', ['-3', '-m', 'uv']]] : []),
+    ...userScriptsUvCandidates(),
   ];
+  const tried = [];
   for (const [command, prefix] of candidates) {
     const probe = spawnSync(command, [...prefix, '--version'], { windowsHide: true });
     if (probe.status === 0) return { command, prefix };
+    const reason = probe.error
+      ? probe.error.code || probe.error.message
+      : String(probe.stderr || '').trim().split(/\r?\n/).pop() || `退出码 ${probe.status}`;
+    tried.push(`  ${[command, ...prefix].join(' ')} → ${reason}`);
   }
-  throw new Error('找不到 uv。请安装 uv（https://docs.astral.sh/uv/）或 `pip install uv`');
+  throw new Error(
+    `找不到 uv。请安装 uv（https://docs.astral.sh/uv/）或 \`pip install uv\`。已尝试：\n${tried.join('\n')}`,
+  );
 }
 
 function gitCommit() {
