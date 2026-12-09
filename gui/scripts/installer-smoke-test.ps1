@@ -81,15 +81,18 @@ if (-not $health -or -not $health.success) { Fail "后端 $StartupTimeoutSeconds
 Step "后端已就绪: $($health | ConvertTo-Json -Compress)"
 
 # 后端必须来自安装目录内的内置 Python，而不是 runner 上的系统 Python。
-$backend = @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" |
-  Where-Object { $_.CommandLine -and $_.CommandLine -match "port=$Port" })
-if (-not $backend) { Fail '找不到后端 Python 进程' }
-foreach ($process in $backend) {
-  if (-not $process.ExecutablePath.StartsWith($InstallDir, [StringComparison]::OrdinalIgnoreCase)) {
-    Fail "后端未使用内置 Python: $($process.ExecutablePath)"
+# 按监听后端端口的进程定位后端，而不是匹配命令行文字。
+$listenerIds = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
+  Select-Object -ExpandProperty OwningProcess -Unique)
+if (-not $listenerIds) { Fail "找不到监听端口 $Port 的后端进程" }
+foreach ($processId in $listenerIds) {
+  $process = Get-CimInstance Win32_Process -Filter "ProcessId=$processId"
+  $executable = $process.ExecutablePath
+  Step "端口 $Port 由 $($process.Name) (PID $processId) 监听: $executable"
+  if (-not $executable -or -not $executable.StartsWith($InstallDir, [StringComparison]::OrdinalIgnoreCase)) {
+    Fail "后端未使用内置 Python: $executable"
   }
 }
-Step "后端进程使用内置 Python: $($backend[0].ExecutablePath)"
 
 $context = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/scheduler/snapshot" -TimeoutSec 10
 if (-not $context.success) { Fail '调度器接口不可用' }
