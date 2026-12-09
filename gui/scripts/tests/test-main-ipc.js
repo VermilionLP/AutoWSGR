@@ -127,6 +127,22 @@ const mainSource = fs.readFileSync(
   'utf8',
 );
 
+// 通知显示的程序名来自与 AppUserModelId 匹配的开始菜单快捷方式：ID 必须等于安装包 appId，
+// 并且要在任何通知 API 之前设置（通知组件首次初始化后会沿用当时的 ID）。
+{
+  const appId = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8')).build.appId;
+  const setIndex = mainSource.indexOf(`app.setAppUserModelId('${appId}')`);
+  assert.notEqual(setIndex, -1, 'main.ts 必须用安装包 appId 设置 AppUserModelId');
+  for (const marker of ['Notification.isSupported', 'new TrayService', 'new Notification']) {
+    const markerIndex = mainSource.indexOf(marker);
+    assert.ok(markerIndex === -1 || setIndex < markerIndex, `AppUserModelId 必须在 ${marker} 之前设置`);
+  }
+  assert.ok(
+    setIndex < mainSource.indexOf('new SingleInstanceService'),
+    'AppUserModelId 必须在主进程初始化最开始设置',
+  );
+}
+
 const preloadInvoke = new Set(sourceChannels(
   preloadSource,
   'ipcRenderer\\.invoke',

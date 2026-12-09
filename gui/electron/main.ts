@@ -105,6 +105,11 @@ function ignoreBrokenPipe(stream: NodeJS.WriteStream): void {
 ignoreBrokenPipe(process.stdout);
 ignoreBrokenPipe(process.stderr);
 
+// Windows 系统通知按 AppUserModelId 找到开始菜单快捷方式来显示程序名，必须与安装包的
+// appId 一致，并且要在任何通知 API（包括检测是否支持通知）之前设置：
+// 通知组件第一次初始化时会记住当时的 ID，之后再改不再生效。
+if (process.platform === 'win32') app.setAppUserModelId('com.autowsgr.gui');
+
 const singleInstanceService = new SingleInstanceService(app);
 const isPrimaryInstance = singleInstanceService.acquire();
 
@@ -315,13 +320,12 @@ const trayService = new TrayService({
     windowService.sendToRenderer('tray-command', command);
   },
   quitApp: () => app.quit(),
-  showNotification: Notification.isSupported()
-    ? (notification, onClick) => {
-      const toast = new Notification({ title: notification.title, body: notification.body });
-      toast.on('click', onClick);
-      toast.show();
-    }
-    : undefined,
+  showNotification: (notification, onClick) => {
+    if (!Notification.isSupported()) return;
+    const toast = new Notification({ title: notification.title, body: notification.body });
+    toast.on('click', onClick);
+    toast.show();
+  },
 });
 const guiSettingsCommitService = new GuiSettingsCommitService(
   guiConfigurationService,
@@ -616,8 +620,6 @@ function initializeApplicationLifecycle(): void {
     }
   };
 
-  // Windows 系统通知需要与安装包一致的 AppUserModelId。
-  if (process.platform === 'win32') app.setAppUserModelId('com.autowsgr.gui');
   app.whenReady().then(async () => {
     if (await handleStartupUpdate()) return;
 
