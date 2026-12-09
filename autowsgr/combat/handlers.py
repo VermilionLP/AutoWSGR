@@ -554,9 +554,15 @@ class PhaseHandlersMixin:
         """
         successors = self._result_successors(phase)
         candidates = [phase, *pass_through, *successors]
+        # 战役 / 决战等单场模式以 RESULT 为终态: 点击后回到的战役页不是战斗状态,
+        # 认不出来是正常的。整个轮询窗口都认不出 RESULT 即视为已离开, 不再连点
+        # (此前每场要连点 6 次、白等 16-19 秒)。
+        # 终态下等待窗口加倍 (约 2.4 秒), 给经验结算页等过渡留足出现时间。
+        terminal = phase == CombatPhase.RESULT and self._plan.end_phase == CombatPhase.RESULT
+        window = polls * 2 if terminal else polls
         for attempt in range(1, attempts + 1):
             click_result(self._device)
-            for _ in range(polls):
+            for _ in range(window):
                 time.sleep(interval)
                 screen = self._device.screenshot()
                 current = self._recognizer.identify_current(screen, candidates)
@@ -571,13 +577,17 @@ class PhaseHandlersMixin:
                     )
                     break  # 过渡页: 继续点击 (与"被吞"同路径)
                 if current == phase:
-                    _log.warning(
+                    # 结算动画未播完时点击会被吞掉, 立即重试即等待动画, 属正常现象。
+                    _log.debug(
                         '[Combat] {} 页面未关闭 (第 {} 次点击), 延迟重试', phase.name, attempt
                     )
                     break  # 确认被吞 → 重试点击
                 _log.debug('[Combat] {} 已推进到 {}', phase.name, current.name)
                 return
             else:
+                if terminal:
+                    _log.debug('[Combat] {} 已离开 (终态, 第 {} 次点击)', phase.name, attempt)
+                    return
                 # 整个轮询窗口都无法识别 → 未知页, 继续点击推进
                 _log.debug(
                     '[Combat] {} 点击后持续无法识别 (第 {} 次), 继续点击', phase.name, attempt

@@ -215,12 +215,18 @@ class SortiePanelMixin(BaseMapPage):
             return candidate, last_screen, stable
 
         confirm_hits = 0
+        clicked = False
 
         for attempt in range(CHAPTER_NAV_MAX_ATTEMPTS):
             current, screen, stable = _read_chapter()
             if current is None:
                 _log.warning('[UI] 章节导航: OCR 识别失败 (第 {} 次尝试)', attempt + 1)
                 return None
+
+            if current == target and stable and not clicked:
+                # 没点过侧边栏 → 没有切换动画; 三次采样一致即可确认, 不必二次确认。
+                _log.info('[UI] 章节导航: 已在第 {} 章', target)
+                return current
 
             if current == target:
                 confirm_hits += 1
@@ -252,6 +258,7 @@ class SortiePanelMixin(BaseMapPage):
             while remaining > 0:
                 step = min(remaining, 3) * direction
                 self.click_chapter(step)
+                clicked = True
                 remaining -= abs(step)
                 _log.info(f'[UI] 章节导航: 跳转{step}章, 剩余{remaining}章')
                 time.sleep(CHAPTER_NAV_DELAY * abs(step))
