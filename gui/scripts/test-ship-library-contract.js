@@ -261,4 +261,26 @@ for (const excluded of ['builtin_plans', 'user_battle_plans', 'user_daily_plans'
   );
 }
 
+// 仓库内后端舰名库必须覆盖 GUI 船库的全部舰船与当前舰名；否则内置后端每次重新打包
+// 都会回到旧舰名库，设置页会提示“前后端舰名库不一致”。更新船库后请同步该文件。
+{
+  const { ShipNameSynchronizer } = require(
+    path.join(projectRoot, 'dist', 'electron', 'services', 'ShipNameSynchronizer.js'),
+  );
+  const { AtomicFileStore } = require(
+    path.join(projectRoot, 'dist', 'electron', 'services', 'AtomicFileStore.js'),
+  );
+  const backendShipNames = path.join(projectRoot, '..', 'autowsgr', 'data', 'shipnames.yaml');
+  const comparison = new ShipNameSynchronizer(new AtomicFileStore()).compare(
+    backendShipNames,
+    manifest.ships,
+  );
+  assert.equal(
+    comparison.synchronized,
+    true,
+    `autowsgr/data/shipnames.yaml 缺少 ${comparison.missingRecords} 艘舰船、`
+      + `${comparison.missingAliases} 个舰名；请用 GUI 船库同步后提交`,
+  );
+}
+
 console.log(`ship library contract verified: ${manifest.ships.length} ships at ${libraryRoot}`);
