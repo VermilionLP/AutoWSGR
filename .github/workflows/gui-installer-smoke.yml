@@ -1,0 +1,76 @@
+# GUI 安装冒烟测试 — 在全新的 Windows runner 上打包普通版安装包，
+# 静默安装 → 首次启动并确认内置后端就绪 → 关闭 → 静默卸载。
+#
+# 推送 installer-test-* 标签触发（不发布任何东西），例如:
+#   git tag installer-test-1 && git push origin installer-test-1
+# 本 fork 的 main 会被上游同步强制覆盖，所以不依赖 workflow_dispatch。
+name: GUI Installer Smoke Test
+
+on:
+  push:
+    tags:
+      - 'installer-test-*'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: gui
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: gui/package-lock.json
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v8.1.0
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build installer
+        env:
+          AUTOWSGR_OCR_MIRROR: github
+        run: npm run dist
+
+      - name: Locate installer
+        id: installer
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem release -Recurse -Filter 'AutoWSGR-GUI-Setup-*.exe' |
+            Where-Object { $_.Name -notmatch 'uninstaller' } | Select-Object -First 1
+          if (-not $setup) { throw '没有生成安装包' }
+          Write-Host "Installer: $($setup.FullName) ($([math]::Round($setup.Length / 1MB)) MB)"
+          echo "PATH=$($setup.FullName)" >> $env:GITHUB_OUTPUT
+
+      - name: Install, start and uninstall
+        shell: pwsh
+        run: ./scripts/installer-smoke-test.ps1 -Installer "${{ steps.installer.outputs.PATH }}"
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-smoke-logs
+          path: |
+            ${{ runner.temp }}/autowsgr-smoke/user-data/logs/**
+            ${{ runner.temp }}/autowsgr-smoke/user-data/usersettings.yaml
+          if-no-files-found: ignore

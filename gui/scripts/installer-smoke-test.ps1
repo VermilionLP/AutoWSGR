@@ -1,0 +1,123 @@
+﻿<#
+.SYNOPSIS
+  在全新 Windows 机器上验证安装包：静默安装 → 首次启动内置后端 → 卸载。
+
+.DESCRIPTION
+  只用于 CI 的全新 runner（会做 per-machine 安装并改动注册表）。不要在日常使用的电脑上运行。
+  后端使用独立端口和无效 ADB 地址，不会连接任何模拟器。
+
+.PARAMETER Installer
+  NSIS 安装包路径（AutoWSGR-GUI-Setup-*.exe）。
+.PARAMETER InstallDir
+  安装目录，必须是尚不存在的新目录。
+#>
+param(
+  [Parameter(Mandatory = $true)][string]$Installer,
+  [string]$InstallDir = 'C:\AutoWSGR-SmokeTest',
+  [int]$Port = 18438,
+  [int]$StartupTimeoutSeconds = 300
+)
+
+$ErrorActionPreference = 'Stop'
+$tempRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [System.IO.Path]::GetTempPath() }
+$work = Join-Path $tempRoot 'autowsgr-smoke'
+$userData = Join-Path $work 'user-data'
+$artifacts = Join-Path $work 'artifacts'
+New-Item -ItemType Directory -Force $userData, $artifacts | Out-Null
+
+function Step([string]$message) { Write-Host "==> $message" }
+function Fail([string]$message) { throw "安装冒烟测试失败: $message" }
+
+if (Test-Path $InstallDir) { Fail "安装目录已存在: $InstallDir" }
+if (-not (Test-Path $Installer)) { Fail "找不到安装包: $Installer" }
+
+# ── 1. 静默安装 ──
+Step "静默安装到 $InstallDir"
+$install = Start-Process -FilePath $Installer -ArgumentList '/S', "/D=$InstallDir" -Wait -PassThru
+if ($install.ExitCode -ne 0) { Fail "安装程序退出码 $($install.ExitCode)" }
+
+$required = @(
+  'AutoWSGR-GUI.exe',
+  'python\python.exe',
+  'python\site-packages\.autowsgr-bundle.json',
+  'python\site-packages\autowsgr\__init__.py',
+  'adb\adb.exe'
+)
+foreach ($relative in $required) {
+  if (-not (Test-Path (Join-Path $InstallDir $relative))) { Fail "安装后缺少 $relative" }
+}
+$uninstallers = Get-ChildItem $InstallDir -Filter 'Uninstall*.exe'
+if (-not $uninstallers) { Fail '安装后缺少卸载程序' }
+Get-Content (Join-Path $InstallDir 'python\site-packages\.autowsgr-bundle.json') | Write-Host
+
+# ── 2. 首次启动：内置后端必须在全新环境中启动成功 ──
+# CI runner 上没有模拟器，首次启动的默认配置连不上任何设备，这里只验证后端本身。
+
+Step "首次启动 GUI（后端端口 $Port）"
+$env:AUTOWSGR_PORT = "$Port"
+Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
+$gui = Start-Process -FilePath (Join-Path $InstallDir 'AutoWSGR-GUI.exe') `
+  -ArgumentList "--user-data-dir=$userData" -PassThru
+
+$deadline = (Get-Date).AddSeconds($StartupTimeoutSeconds)
+$health = $null
+while ((Get-Date) -lt $deadline) {
+  if ($gui.HasExited) { Fail "GUI 在后端就绪前退出（退出码 $($gui.ExitCode)）" }
+  try {
+    $health = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/health" -TimeoutSec 5
+    if ($health.success) { break }
+  } catch { }
+  Start-Sleep -Seconds 3
+}
+if (-not $health -or -not $health.success) { Fail "后端 $StartupTimeoutSeconds 秒内未就绪" }
+Step "后端已就绪: $($health | ConvertTo-Json -Compress)"
+
+# 后端必须来自安装目录内的内置 Python，而不是 runner 上的系统 Python。
+$backend = @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" |
+  Where-Object { $_.CommandLine -and $_.CommandLine -match "port=$Port" })
+if (-not $backend) { Fail '找不到后端 Python 进程' }
+foreach ($process in $backend) {
+  if (-not $process.ExecutablePath.StartsWith($InstallDir, [StringComparison]::OrdinalIgnoreCase)) {
+    Fail "后端未使用内置 Python: $($process.ExecutablePath)"
+  }
+}
+Step "后端进程使用内置 Python: $($backend[0].ExecutablePath)"
+
+$context = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/scheduler/snapshot" -TimeoutSec 10
+if (-not $context.success) { Fail '调度器接口不可用' }
+
+# ── 3. 关闭 GUI，后端必须随之退出 ──
+Step '关闭 GUI'
+Stop-Process -Id $gui.Id -Force
+$exitDeadline = (Get-Date).AddSeconds(30)
+do {
+  Start-Sleep -Seconds 1
+  $left = Get-CimInstance Win32_Process | Where-Object {
+    $_.ExecutablePath -and
+    $_.ExecutablePath.StartsWith($InstallDir, [StringComparison]::OrdinalIgnoreCase) -and
+    # GUI 启动时为 MuMu 多开执行过 adb connect，ADB 守护进程按设计常驻，由卸载程序结束。
+    $_.Name -ne 'adb.exe'
+  }
+} while ($left -and (Get-Date) -lt $exitDeadline)
+if ($left) {
+  $names = ($left | ForEach-Object { $_.Name }) -join ', '
+  Fail "GUI 退出后仍有安装目录内的进程残留: $names"
+}
+
+# ── 4. 静默卸载 ──
+Step '静默卸载'
+$uninstaller = $uninstallers[0].FullName
+$uninstall = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
+if ($uninstall.ExitCode -ne 0) { Fail "卸载程序退出码 $($uninstall.ExitCode)" }
+# NSIS 卸载程序会把自己复制到临时目录后再执行，这里等待安装目录被清理。
+$removeDeadline = (Get-Date).AddSeconds(120)
+while ((Test-Path (Join-Path $InstallDir 'AutoWSGR-GUI.exe')) -and (Get-Date) -lt $removeDeadline) {
+  Start-Sleep -Seconds 2
+}
+if (Test-Path (Join-Path $InstallDir 'AutoWSGR-GUI.exe')) { Fail '卸载后程序文件仍然存在' }
+
+$registered = Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
+  Where-Object { (Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).DisplayName -like 'AutoWSGR-GUI*' }
+if ($registered) { Fail '卸载后注册表中仍有 AutoWSGR-GUI 卸载项' }
+
+Step '安装冒烟测试通过'
