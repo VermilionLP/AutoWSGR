@@ -594,6 +594,10 @@ class RoundResult(BaseModel):
     enemies: dict[str, dict[str, int]] | None = Field(default=None, description='各节点敌舰')
     events: list[dict[str, Any]] | None = Field(default=None, description='战斗事件')
     result: str | None = Field(default=None, description='任务专用结果')
+    flag: str | None = Field(
+        default=None,
+        description="战斗结束标志 (ConditionFlag 的值)，如战役次数用尽为 'out of times'",
+    )
     error: str | None = Field(default=None, description='本轮错误信息')
 
     model_config = {'extra': 'allow'}
