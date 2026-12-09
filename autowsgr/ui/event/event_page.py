@@ -26,6 +26,7 @@ from autowsgr.infra.logger import get_logger
 from autowsgr.types import PageName
 from autowsgr.ui.utils import click_and_wait_for_page
 from autowsgr.vision import (
+    ROI,
     Color,
     ImageChecker,
     ImageMatchDetail,
@@ -182,6 +183,19 @@ CLICK_CLOSE_NODE_OVERLAY: tuple[float, float] = (0.95, 0.14)
 右上角 (屏幕右上, y 略低于顶部)。
 """
 
+FIGHT_BUTTON_ROI = ROI(0.0, 0.12, 1.0, 1.0)
+"""出击按钮 (浮层态锚点) 的搜索区域: 排除屏幕顶部标题栏。
+
+``fight_button_20260730`` 模板是蓝底白字 "出击准备", 与出征准备页左上角的
+页面标题 "出征准备" 字形几乎相同, 全屏搜索时会以 ~0.87 命中该标题 (实机
+2026-12-09: 换船失败停在出征准备页 → 被识别为活动页 → go_back 反复点活动
+浮层 X 直到超时)。真实出击按钮在浮层下方 (约 y=0.84), 排除顶部 12% 即可
+避开各页面标题栏。
+"""
+
+OVERLAY_CLOSE_MAX_ATTEMPTS: int = 3
+"""go_back 中连续点浮层 X 后仍检测到"浮层"的上限, 超过后改点返回箭头。"""
+
 CLICK_DIFFICULTY: tuple[float, float] = (0.12, 0.90)
 """难度切换按钮点击坐标。"""
 
@@ -265,7 +279,9 @@ class BaseEventPage:
     @staticmethod
     def _fight_button_detail(screen: np.ndarray) -> ImageMatchDetail | None:
         """查找出击按钮 (浮层态锚点), 返回匹配详情 (``None`` = 浮层未开)。"""
-        return ImageChecker.find_best(screen, _get_fight_button_templates(), confidence=0.8)
+        return ImageChecker.find_best(
+            screen, _get_fight_button_templates(), roi=FIGHT_BUTTON_ROI, confidence=0.8
+        )
 
     @staticmethod
     def _quiz_prompt_detail(screen: np.ndarray) -> ImageMatchDetail | None:
@@ -490,11 +506,16 @@ class BaseEventPage:
         点返回**。画面切换有滞后, 若点完立即下一轮再点, 第二次返回会落到已切到的
         主页左上角, 误开"提督信息"浮层 (该浮层不遮主页识别元素 → 识别仍判主页 →
         后续点击错乱)。
+
+        **逃生口**: 连续 :data:`OVERLAY_CLOSE_MAX_ATTEMPTS` 次点 X 后仍"检测到浮层",
+        说明 X 无效 (浮层误检 / 实际是别的页面或弹窗), 改点一次返回箭头, 避免
+        在同一坐标上空转到超时 (实机 2026-12-09: 出征准备页被误判为活动浮层)。
         """
         from autowsgr.ui.main_page import MainPage
         from autowsgr.ui.utils import NavigationError
 
         deadline = time.monotonic() + 15.0
+        overlay_clicks = 0
         while time.monotonic() < deadline:
             self._dismiss_quiz()
             screen = self._ctrl.screenshot()
@@ -502,10 +523,17 @@ class BaseEventPage:
                 _log.info('[UI] 活动地图 -> 已到达主页面')
                 return
             if self._fight_button_detail(screen) is not None:
-                _log.info('[UI] 活动地图: 检测到关卡浮层, 点击红色 X 关闭')
-                self._ctrl.click(*CLICK_CLOSE_NODE_OVERLAY)
-                time.sleep(0.5)
-                continue
+                if overlay_clicks < OVERLAY_CLOSE_MAX_ATTEMPTS:
+                    overlay_clicks += 1
+                    _log.info('[UI] 活动地图: 检测到关卡浮层, 点击红色 X 关闭')
+                    self._ctrl.click(*CLICK_CLOSE_NODE_OVERLAY)
+                    time.sleep(0.5)
+                    continue
+                _log.warning(
+                    '[UI] 活动地图: 连续 {} 次点击浮层 X 无效 (可能误检), 改点返回箭头',
+                    overlay_clicks,
+                )
+            overlay_clicks = 0
             self._ctrl.click(*CLICK_BACK)
             # 点一次返回后轮询等主页——期间不重复点返回, 防滞后连点过冲 (见 docstring)
             settled = time.monotonic() + 3.0

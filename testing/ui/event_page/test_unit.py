@@ -233,6 +233,69 @@ class TestGoBack:
         with pytest.raises(NavigationError):
             page.go_back()
 
+    def test_stuck_overlay_falls_back_to_back_arrow(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """点 X 始终无效 (浮层误检) → 连续 N 次后改点返回箭头, 不再空转到超时。
+
+        实机 2026-12-09: 出征准备页被误判为活动浮层, go_back 每秒点一次
+        (0.95, 0.14) 持续 15s 直到 NavigationError, 任务重试两次均失败。
+        """
+        from autowsgr.ui.event.event_page import OVERLAY_CLOSE_MAX_ATTEMPTS
+
+        page, ctrl = _make_page()
+        frame = _gradient_screen()
+        main_frame = _gradient_screen(lo=200, hi=210)
+        n = OVERLAY_CLOSE_MAX_ATTEMPTS
+        # 前 n+1 帧都"检测到浮层": n 次点 X, 第 n+1 次触发逃生口点返回; 轮询帧到主页
+        ctrl.screenshot.side_effect = [frame] * (n + 1) + [main_frame]
+        _mock_fight_button(monkeypatch, [_button_detail()] * (n + 1))
+        monkeypatch.setattr(
+            'autowsgr.ui.main_page.MainPage.is_current_page',
+            MagicMock(side_effect=[False] * (n + 1) + [True]),
+        )
+
+        page.go_back()
+
+        assert ctrl.click.call_args_list == [call(*CLICK_CLOSE_NODE_OVERLAY)] * n + [
+            call(*CLICK_BACK)
+        ]
+
+
+# ─────────────────────────────────────────────
+# 出击按钮锚点 ROI (实机 2026-12-09 误判回归)
+# ─────────────────────────────────────────────
+
+
+class TestFightButtonRoi:
+    """``fight_button_20260730`` (蓝底白字 "出击准备") 曾以 0.87 命中出征准备页
+    左上角标题 "出征准备", 导致出征准备页被识别为活动页。"""
+
+    @staticmethod
+    def _screen_with_template_at(y: int) -> np.ndarray:
+        from pathlib import Path
+
+        import cv2
+
+        path = (
+            Path(__file__).resolve().parents[3]
+            / 'autowsgr/data/images/event/fight_button_20260730_540p.png'
+        )
+        tmpl = cv2.cvtColor(cv2.imread(str(path)), cv2.COLOR_BGR2RGB)
+        h, w = tmpl.shape[:2]
+        screen = np.full((540, 960, 3), 30, dtype=np.uint8)
+        screen[y : y + h, 40 : 40 + w] = tmpl
+        return screen
+
+    def test_title_strip_is_ignored(self) -> None:
+        """模板图案出现在顶部标题栏 (出征准备页标题位置) → 不算浮层/活动页。"""
+        screen = self._screen_with_template_at(y=12)
+        assert BaseEventPage._fight_button_detail(screen) is None
+        assert not BaseEventPage.is_current_page(screen)
+
+    def test_button_below_title_strip_still_detected(self) -> None:
+        """同一图案在标题栏以下 → 仍判为出击按钮 (ROI 不误伤真实按钮)。"""
+        screen = self._screen_with_template_at(y=450)
+        assert BaseEventPage._fight_button_detail(screen) is not None
+
 
 # ─────────────────────────────────────────────
 # ensure_no_overlay (战后浮层清理: 出击按钮锚点)
