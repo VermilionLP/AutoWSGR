@@ -9,6 +9,8 @@ export interface NavigationControllerHost {
   refreshAdbStatus(): Promise<void>;
   refreshShipLibraryStatus(): Promise<void>;
   hasUnsavedConfigChanges(): boolean;
+  /** 立即保存设置页尚未自动保存的修改。 */
+  flushConfigAutoSave(): Promise<void>;
   startQueue(): void;
   stopTask(): void;
   isTaskRunning(): boolean;
@@ -72,17 +74,15 @@ export class NavigationController {
   }
 
   async switchPage(pageId: string, planTab?: string): Promise<void> {
-    if (
-      this.view.getActivePage() === 'config'
-      && pageId !== 'config'
-      && this.host.hasUnsavedConfigChanges()
-    ) {
+    const leavingConfig = this.view.getActivePage() === 'config' && pageId !== 'config';
+    if (leavingConfig) await this.host.flushConfigAutoSave();
+    if (leavingConfig && this.host.hasUnsavedConfigChanges()) {
       if (this.configLeavePromptOpen) return;
       this.configLeavePromptOpen = true;
       try {
         const confirmed = await showConfirm(
-          '设置尚未保存',
-          '当前配置尚未保存，请及时保存设置。是否仍然切换页面？',
+          '设置没有保存',
+          '部分设置没有保存成功（原因见设置页右上角），离开后这些修改会丢失。是否仍然切换页面？',
         );
         if (!confirmed) return;
       } finally {

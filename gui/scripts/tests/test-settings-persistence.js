@@ -1758,7 +1758,7 @@ async function runRendererTest(root, tempDirectory) {
     const settingsController = new SettingsController({
       configView: view,
       getConfigDir: () => tempDirectory,
-      saveConfig: () => controller.saveConfig(),
+      requestAutoSave: () => controller.requestAutoSave(0),
       pickAutomationPlan: async () => null,
       pickLootAutomationPlans: async () => null,
       getNormalFightRemaining: () => 0,
@@ -2243,6 +2243,12 @@ async function runRendererTest(root, tempDirectory) {
     refreshAdbStatus: async () => {},
     refreshShipLibraryStatus: async () => {},
     hasUnsavedConfigChanges: () => controller.hasUnsavedChanges(),
+    // 模拟自动保存没能保存（例如格式错误）：离开时仍需提示。
+    flushConfigAutoSave: async () => {},
+    startQueue: () => {},
+    stopTask: () => {},
+    isTaskRunning: () => false,
+    pickPlanForQueue: () => {},
   });
   const activePage = () => (
     document.querySelector('.nav-tab.active')?.dataset.page ?? ''
@@ -2269,8 +2275,8 @@ async function runRendererTest(root, tempDirectory) {
     () => navigationController.switchPage('plan'),
     'generic-prompt-cancel',
   );
-  rendererAssert.equal(canceledDialog.title, '设置尚未保存');
-  rendererAssert.match(canceledDialog.message, /当前配置尚未保存/);
+  rendererAssert.equal(canceledDialog.title, '设置没有保存');
+  rendererAssert.match(canceledDialog.message, /没有保存成功/);
   rendererAssert.equal(
     activePage(),
     'config',
@@ -2540,6 +2546,28 @@ async function runRendererTest(root, tempDirectory) {
     'auto',
     '重新渲染必须保留权威加速模式值',
   );
+  view.render(sample);
+
+  // 修改即保存：自动保存不弹提示，成功和格式错误都显示在页面状态里。
+  accelerationMode.value = 'cpu';
+  controller.requestAutoSave(0);
+  await controller.flushAutoSave();
+  rendererAssert.equal(JSON.parse(rendererFs.readFileSync(
+    rendererPath.join(tempDirectory, 'gui_settings.json'),
+    'utf8',
+  )).ocr_gpu_mode, 'cpu', '自动保存必须写入修改');
+  const saveStatus = document.getElementById('config-save-status');
+  rendererAssert.equal(saveStatus.textContent, '已自动保存');
+  rendererAssert.equal(controller.hasUnsavedChanges(), false);
+  const aliasesInput = document.getElementById('cfg-ship-name-aliases');
+  const previousAliases = aliasesInput.value;
+  aliasesInput.value = '缺少冒号的映射';
+  controller.requestAutoSave(0);
+  await controller.flushAutoSave();
+  rendererAssert.equal(saveStatus.classList.contains('is-error'), true, '格式错误显示在保存状态中');
+  rendererAssert.equal(controller.hasUnsavedChanges(), true, '保存失败的修改保持未保存');
+  aliasesInput.value = previousAliases;
+  await controller.flushAutoSave();
   view.render(sample);
 
   failLegacyDecisiveMigration = true;

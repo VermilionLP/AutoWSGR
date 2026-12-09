@@ -29,7 +29,8 @@ import { updateSettingSelectWidth } from './settingSelectWidth';
 import { ShipAutocomplete } from '../shared/ShipAutocomplete';
 
 export interface ConfigViewActions {
-  onSave(): void;
+  /** 设置页有点击或修改，控制器据此安排自动保存。 */
+  onSettingsChanged(): void;
   onScanIntensify(): void;
   onPreviewIntensify(): void;
   onSelectIntensifyTarget(ref: string): void;
@@ -208,7 +209,7 @@ export class ConfigView {
     const bindClick = (id: string, action: () => void) => {
       document.getElementById(id)?.addEventListener('click', action);
     };
-    bindClick('btn-save-config', actions.onSave);
+    this.bindAutoSaveAndSearch(actions.onSettingsChanged);
     bindClick('btn-intensify-scan', actions.onScanIntensify);
     bindClick('btn-intensify-preview', actions.onPreviewIntensify);
     bindClick('btn-open-config-dir', actions.onOpenConfigDir);
@@ -438,6 +439,83 @@ export class ConfigView {
     remaining: number,
   ): void {
     this.automationView.setNormalFightRemaining(tasks, remaining);
+  }
+
+  /** 设置页任何点击或修改结束后通知控制器检查是否需要自动保存；绑定搜索和折叠分组。 */
+  private bindAutoSaveAndSearch(onSettingsChanged: () => void): void {
+    const page = document.getElementById('page-config');
+    const search = document.getElementById('config-search') as HTMLInputElement | null;
+    const notify = (event: Event) => {
+      if (event.target === search) return;
+      onSettingsChanged();
+    };
+    page?.addEventListener('change', notify);
+    page?.addEventListener('click', notify);
+    // 设置页打开的选择弹窗（自动出征计划、胖次计划等）在页面之外，确认后也要检查。
+    document.getElementById('battle-plan-loader')?.addEventListener('click', notify);
+
+    search?.addEventListener('input', () => this.applySearch(search.value));
+    page?.querySelectorAll<HTMLElement>('.config-collapse-toggle').forEach(toggle => {
+      toggle.addEventListener('click', () => {
+        const section = toggle.closest<HTMLElement>('.config-collapsible');
+        if (!section) return;
+        const collapsed = section.classList.toggle('is-collapsed');
+        toggle.setAttribute('aria-expanded', String(!collapsed));
+      });
+    });
+  }
+
+  /** 自动保存状态：正在保存、已保存或错误原因。 */
+  setSaveStatus(state: 'saving' | 'saved' | 'error', text: string): void {
+    const status = document.getElementById('config-save-status');
+    if (!status) return;
+    status.textContent = text;
+    status.title = text;
+    status.classList.toggle('is-saving', state === 'saving');
+    status.classList.toggle('is-saved', state === 'saved');
+    status.classList.toggle('is-error', state === 'error');
+  }
+
+  /**
+   * 按名称和说明过滤设置项。搜索时显示所有分类的匹配项（展开折叠分组），
+   * 清空后恢复当前分类。
+   */
+  applySearch(rawQuery: string): void {
+    const query = rawQuery.trim().toLowerCase();
+    const page = document.getElementById('page-config');
+    if (!page) return;
+    const rows = Array.from(page.querySelectorAll<HTMLElement>('.config-setting-row'));
+    const sections = Array.from(page.querySelectorAll<HTMLElement>('.config-list-section'));
+    if (!query) {
+      rows.forEach(row => row.classList.remove('is-search-hidden'));
+      sections.forEach(section => section.classList.remove('is-search-hidden'));
+      const active = this.configTabs.find(tab => tab.classList.contains('active'))?.dataset['configTab'] ?? 'system';
+      this.showConfigTab(active);
+      const empty = document.getElementById('config-search-empty');
+      if (empty) empty.hidden = true;
+      return;
+    }
+    for (const panel of this.configPanels) panel.hidden = false;
+    let matches = 0;
+    for (const section of sections) {
+      const heading = section.querySelector('.config-section-heading')?.textContent?.toLowerCase() ?? '';
+      const sectionRows = Array.from(section.querySelectorAll<HTMLElement>('.config-setting-row'));
+      let visible = 0;
+      for (const row of sectionRows) {
+        const copy = row.querySelector('.config-setting-copy')?.textContent?.toLowerCase() ?? '';
+        const hit = copy.includes(query) || heading.includes(query);
+        row.classList.toggle('is-search-hidden', !hit);
+        if (hit) visible += 1;
+      }
+      section.classList.toggle('is-search-hidden', visible === 0);
+      if (visible > 0) section.classList.remove('is-collapsed');
+      matches += visible;
+    }
+    const empty = document.getElementById('config-search-empty');
+    if (empty) {
+      empty.textContent = `没有找到包含「${rawQuery.trim()}」的设置`;
+      empty.hidden = matches > 0;
+    }
   }
 
   private showConfigTab(tag: string): void {

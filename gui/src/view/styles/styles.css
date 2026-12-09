@@ -7036,6 +7036,82 @@ input[type=checkbox]:focus-visible {
   flex-direction: column;
 }
 
+/* ═══ 搜索与自动保存状态 ═══ */
+.config-search {
+  width: 160px;
+}
+
+.config-save-status {
+  min-width: 84px;
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 280px;
+}
+
+.config-save-status.is-saving {
+  color: var(--text-secondary);
+}
+
+.config-save-status.is-saved {
+  color: var(--success);
+}
+
+.config-save-status.is-error {
+  color: var(--danger);
+}
+
+/* 搜索时隐藏不匹配的设置项和空分组 */
+.config-setting-row.is-search-hidden,
+.config-list-section.is-search-hidden {
+  display: none;
+}
+
+.config-search-empty[hidden] {
+  display: none;
+}
+
+.config-search-empty {
+  margin: 24px auto;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* ═══ 可折叠分组（开发者选项） ═══ */
+/* 标题按钮沿用 .config-section-heading 的底色和内边距，只去掉按钮默认样式。 */
+.config-collapse-toggle {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.config-collapsible.is-collapsed .config-collapse-toggle {
+  border-bottom: none;
+}
+
+.config-collapse-toggle h3::after {
+  content: "▾";
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 11px;
+  transition: transform 160ms ease;
+}
+
+.config-collapsible.is-collapsed .config-collapse-toggle h3::after {
+  transform: rotate(-90deg);
+}
+
+.config-collapsible.is-collapsed > .config-setting-list {
+  display: none;
+}
+
 .config-setting-row {
   display: grid;
   grid-template-columns: minmax(220px, 0.9fr) minmax(300px, 1.1fr);

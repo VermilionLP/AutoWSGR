@@ -28,7 +28,7 @@ import { browserStorageStore } from '../../adapter/StorageAdapter.js';
 export interface SettingsControllerHost {
   readonly configView: ConfigView;
   getConfigDir(): string;
-  saveConfig(): Promise<void>;
+  requestAutoSave(): void;
   pickAutomationPlan(
     currentTask?: NormalFightTaskConfig,
   ): Promise<ManagedBattlePlanSelection | null>;
@@ -79,7 +79,7 @@ export class SettingsController {
     });
 
     configView.bindActions({
-      onSave: () => void this.host.saveConfig(),
+      onSettingsChanged: () => this.host.requestAutoSave(),
       onScanIntensify: () => void this.scanIntensifyInventory(),
       onPreviewIntensify: () => void this.previewIntensify(),
       onSelectIntensifyTarget: ref => this.selectIntensifyTarget(ref),
@@ -461,7 +461,10 @@ export class SettingsController {
     applyPath: (path: string) => void,
   ): Promise<void> {
     const path = await this.gateway?.openDirectoryDialog(title);
-    if (path) applyPath(path);
+    if (path) {
+      applyPath(path);
+      this.host.requestAutoSave();
+    }
   }
 
   private async browsePython(): Promise<void> {
@@ -469,7 +472,10 @@ export class SettingsController {
     const result = await this.gateway.openFileDialog([
       { name: 'Python', extensions: ['exe'] },
     ]);
-    if (result) this.host.configView.setPythonPath(result.path);
+    if (result) {
+      this.host.configView.setPythonPath(result.path);
+      this.host.requestAutoSave();
+    }
   }
 
   private async selectAutomationPlan(): Promise<void> {

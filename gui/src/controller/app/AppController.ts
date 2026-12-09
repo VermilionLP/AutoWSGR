@@ -131,6 +131,7 @@ export class AppController {
       hasUnsavedConfigChanges: () => (
         this.configCtrl?.hasUnsavedChanges() ?? false
       ),
+      flushConfigAutoSave: () => this.configCtrl?.flushAutoSave() ?? Promise.resolve(),
       startQueue: () => this.startQueue(),
       stopTask: () => void this.stopCurrentTask(),
       isTaskRunning: () => this.scheduler.currentRunningTask !== null,
@@ -313,7 +314,7 @@ export class AppController {
     this.settingsCtrl = new SettingsController({
       configView: this.configView,
       getConfigDir: () => this.configDir,
-      saveConfig: () => this.configCtrl.saveConfig(),
+      requestAutoSave: () => this.configCtrl.requestAutoSave(),
       pickAutomationPlan: currentTask => (
         this.planCtrl.pickManagedBattlePlanForAutomation(currentTask)
       ),

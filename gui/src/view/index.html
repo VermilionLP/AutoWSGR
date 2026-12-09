@@ -1154,11 +1154,13 @@
         </div>
         <p class="config-tab-description" id="config-tab-description">管理运行环境、自动任务、日志和界面设置。</p>
         <div class="config-header-actions">
+          <input type="search" id="config-search" class="input input-sm config-search" placeholder="搜索设置" aria-label="搜索设置">
+          <span class="config-save-status" id="config-save-status" role="status">修改后自动保存</span>
           <button class="btn btn-link" id="btn-open-config-dir">打开 AutoWSGR-GUI 根目录</button>
-          <button class="btn btn-primary" id="btn-save-config">保存设置</button>
         </div>
       </div>
 
+      <p class="config-search-empty" id="config-search-empty" hidden></p>
       <div class="config-list-panels">
         <div class="config-list-panel" data-config-panel="system">
           <section class="config-list-section">
@@ -1298,12 +1300,12 @@
             </div>
           </section>
 
-          <section class="config-list-section">
-            <div class="config-section-heading">
-              <h3>环境配置</h3>
-              <p>管理 GUI 启动后端时使用的 Python 和本地源码。</p>
-            </div>
-            <div class="config-setting-list">
+          <section class="config-list-section config-collapsible is-collapsed" id="config-developer-section">
+            <button class="config-section-heading config-collapse-toggle" type="button" aria-expanded="false" aria-controls="config-developer-list">
+              <h3>开发者选项</h3>
+              <p>Python 路径、后端接口和本地后端源码；一般不需要修改。</p>
+            </button>
+            <div class="config-setting-list" id="config-developer-list">
               <div class="config-setting-row">
                 <div class="config-setting-copy">
                   <strong>Python 路径</strong>

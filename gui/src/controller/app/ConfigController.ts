@@ -76,6 +76,9 @@ export interface ConfigControllerHost {
   configDir: string;
 }
 
+/** 设置修改后等待多久自动保存（连续修改只保存一次）。 */
+const AUTO_SAVE_DELAY_MS = 600;
+
 /** 各模拟器默认的 ADB 地址（雷电多开时第 n 个实例为 emulator-5554+2n）。 */
 const DEFAULT_SERIALS: Record<string, string> = {
   雷电: 'emulator-5554',
@@ -92,12 +95,59 @@ export class ConfigController {
       getConfigurationGateway(),
   ) {}
 
+  private autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
+  private autoSaving = false;
+  private autoSavePending = false;
+  private autoSaveRun: Promise<void> = Promise.resolve();
+
   setConfigDir(configDir: string): void {
     this.host.configDir = configDir;
   }
 
   setStartupController(startupCtrl: StartupController): void {
     this.host.startupCtrl = startupCtrl;
+  }
+
+  /**
+   * 修改即保存：设置页的点击或修改结束后稍等片刻，再与上次保存的快照比较，有变化才保存。
+   * 用快照比较而不是逐个控件监听，任何来源的修改（浏览对话框、任务列表增删等）都能覆盖。
+   */
+  requestAutoSave(delayMs = AUTO_SAVE_DELAY_MS): void {
+    if (this.autoSaveTimer !== null) clearTimeout(this.autoSaveTimer);
+    this.autoSaveTimer = setTimeout(() => {
+      this.autoSaveTimer = null;
+      void this.runAutoSave();
+    }, delayMs);
+  }
+
+  /** 离开设置页前立即保存尚未保存的修改。 */
+  async flushAutoSave(): Promise<void> {
+    if (this.autoSaveTimer !== null) {
+      clearTimeout(this.autoSaveTimer);
+      this.autoSaveTimer = null;
+    }
+    await this.runAutoSave();
+    await this.autoSaveRun;
+  }
+
+  private async runAutoSave(): Promise<void> {
+    if (this.autoSaving) {
+      this.autoSavePending = true;
+      return;
+    }
+    if (!this.hasUnsavedChanges()) return;
+    this.autoSaving = true;
+    this.host.configView.setSaveStatus('saving', '正在保存…');
+    this.autoSaveRun = this.saveConfig({ silent: true }).then(() => undefined);
+    try {
+      await this.autoSaveRun;
+    } finally {
+      this.autoSaving = false;
+    }
+    if (this.autoSavePending) {
+      this.autoSavePending = false;
+      await this.runAutoSave();
+    }
   }
 
   /** 当前表单是否与最近一次加载或成功保存的配置不同。 */
@@ -407,8 +457,20 @@ export class ConfigController {
     this.savedConfigSnapshot = this.configSnapshot();
   }
 
-  /** 保存配置并同步各组件 */
-  async saveConfig(): Promise<void> {
+  /**
+   * 保存配置并同步各组件。silent 用于自动保存：不弹成功提示，错误显示在页面保存状态里，
+   * 只有模拟器设置变化时才尝试重连。返回是否保存成功。
+   */
+  async saveConfig(options: { silent?: boolean } = {}): Promise<boolean> {
+    const silent = options.silent === true;
+    const report = async (title: string, message: string): Promise<void> => {
+      if (silent) {
+        this.host.configView.setSaveStatus('error', `${title}：${message}`);
+      } else {
+        await showAlert(title, message);
+      }
+    };
+    const previousEmulator = JSON.stringify(this.host.configModel.current.emulator);
     let collected: ConfigViewObject;
     let shipNameAliases: Record<string, string>;
     let shipNameCorrections: Record<string, string>;
@@ -423,24 +485,18 @@ export class ConfigController {
         '识别纠错规则',
       );
     } catch (error) {
-      await showAlert(
-        '设置格式错误',
-        error instanceof Error ? error.message : String(error),
-      );
-      return;
+      await report('设置格式错误', error instanceof Error ? error.message : String(error));
+      return false;
     }
     const bridge = this.gateway;
     if (!bridge || typeof bridge.commitGuiSettings !== 'function') {
-      await showAlert(
-        '保存失败',
-        '设置保存接口不完整，请完整重启 GUI 后再操作。',
-      );
-      return;
+      await report('保存失败', '设置保存接口不完整，请完整重启 GUI 后再操作。');
+      return false;
     }
 
     if (collected.backendStartupMode === 'external' && !collected.backendRepoPath.trim()) {
-      await showAlert('请配置本地后端路径', '启用“使用本地后端”时必须选择本地后端仓库路径。');
-      return;
+      await report('请配置本地后端路径', '启用“使用本地后端”时必须选择本地后端仓库路径。');
+      return false;
     }
 
     try {
@@ -502,16 +558,18 @@ export class ConfigController {
 
       Logger.info('设置已保存，后端启动项将在重启后生效');
     } catch (error) {
-      await showAlert(
-        '保存失败',
-        error instanceof Error ? error.message : String(error),
-      );
-      return;
+      await report('保存失败', error instanceof Error ? error.message : String(error));
+      return false;
     }
-    showSaveSuccess('设置保存成功');
+    if (silent) {
+      this.host.configView.setSaveStatus('saved', '已自动保存');
+    } else {
+      showSaveSuccess('设置保存成功');
+    }
 
-    // 未连接 → 尝试重连
-    if (this.host.scheduler.status === 'not_connected') {
+    // 未连接 → 尝试重连（自动保存时只在模拟器设置变化后重连，避免每次修改都重连）
+    const emulatorChanged = JSON.stringify(this.host.configModel.current.emulator) !== previousEmulator;
+    if (this.host.scheduler.status === 'not_connected' && (!silent || emulatorChanged)) {
       const alive = await this.host.scheduler.ping();
       if (alive) {
         Logger.info('配置已更新，正在重新连接模拟器…');
@@ -520,6 +578,7 @@ export class ConfigController {
         Logger.warn('后端未运行，请重启应用');
       }
     }
+    return true;
   }
 
   /** 使用已保存的自动出征任务刷新今日剩余次数。 */

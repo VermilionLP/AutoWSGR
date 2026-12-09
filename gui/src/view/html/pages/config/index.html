@@ -7,11 +7,13 @@
         </div>
         <p class="config-tab-description" id="config-tab-description">管理运行环境、自动任务、日志和界面设置。</p>
         <div class="config-header-actions">
+          <input type="search" id="config-search" class="input input-sm config-search" placeholder="搜索设置" aria-label="搜索设置">
+          <span class="config-save-status" id="config-save-status" role="status">修改后自动保存</span>
           <button class="btn btn-link" id="btn-open-config-dir">打开 AutoWSGR-GUI 根目录</button>
-          <button class="btn btn-primary" id="btn-save-config">保存设置</button>
         </div>
       </div>
 
+      <p class="config-search-empty" id="config-search-empty" hidden></p>
       <div class="config-list-panels">
 <!-- @include system.html -->
 
