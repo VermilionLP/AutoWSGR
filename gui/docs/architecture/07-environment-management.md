@@ -91,9 +91,12 @@ CUDA 打包选项：
 
 ```text
 npm run prepare-backend:cuda      # 开发版：内置后端换成 CUDA 版 PyTorch（默认 cu132）
-npm run dist:cuda                 # CUDA 版安装包，输出到 release/<channel>-cuda/，文件名带 -cuda
+npm run dist:cuda                 # CUDA 版免安装 zip（release/<channel>-cuda/*-cuda-portable.zip）
 node scripts/prepare-backend.js --cuda=cu134   # 指定其他 CUDA 变体
 ```
+
+CUDA 版解压后约 4 GB、压缩后超过 NSIS 安装包 2 GB 的上限，所以 `dist:cuda` 输出免安装 zip，
+解压后运行 `AutoWSGR-GUI.exe` 即可，设置仍在 `%APPDATA%\wsgrgui`。
 
 它在锁定依赖装好后，把 torch 换成 PyTorch 官方索引上同版本的 CUDA 构建（约多 2 GB），
 torchvision 保持 PyPI 版本；清单 `.autowsgr-bundle.json` 记录 `torch_variant`。

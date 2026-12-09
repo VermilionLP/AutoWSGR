@@ -59,11 +59,14 @@ try {
   fs.writeFileSync(manifestPath, JSON.stringify({ autowsgr_version: '1', torch_variant: 'cu132' }));
   const cuda = loadConfig();
   assert.match(cuda.directories.output, /-cuda$/);
-  assert.match(cuda.nsis.artifactName, /-cuda\.\$\{ext\}$/);
+  // CUDA 版超过 NSIS 2 GB 上限，只输出免安装 zip。
+  assert.deepEqual(cuda.win.target, [{ target: 'zip', arch: ['x64'] }]);
+  assert.match(cuda.win.artifactName, /-cuda-portable\.\$\{ext\}$/);
   fs.writeFileSync(manifestPath, JSON.stringify({ autowsgr_version: '1', torch_variant: 'cpu' }));
   const cpu = loadConfig();
   assert.doesNotMatch(cpu.directories.output, /-cuda/);
   assert.doesNotMatch(cpu.nsis.artifactName, /-cuda/);
+  assert.equal(cpu.win.target[0].target, 'nsis', '普通版仍是安装包');
 } finally {
   if (original === null) fs.rmSync(manifestPath, { force: true });
   else fs.writeFileSync(manifestPath, original);
