@@ -94,6 +94,7 @@ const DEFAULT_GUI_AUTOMATION: GuiAutomationSettings = {
   lootPlanId: DEFAULT_LOOT_PLAN_ID,
   lootPlans: DEFAULT_LOOT_PLANS.map(plan => ({ ...plan })),
   lootStopCount: 50,
+  autoRecover: true,
 };
 
 const LEGACY_DAILY_KEYS = [
@@ -424,6 +425,9 @@ export class ConfigModel {
     this.guiAutomation.battleTimes = DAILY_CAMPAIGN_TIMES;
     this.guiAutomation.autoDecisive =
       this.guiAutomation.autoDecisive === true;
+    // 默认开启：只有明确保存为 false 时才关闭。
+    this.guiAutomation.autoRecover =
+      this.guiAutomation.autoRecover !== false;
     this.guiAutomation.decisiveTemplateId =
       normalizeDecisiveAutomationSource(
         this.guiAutomation.decisiveTemplateId,

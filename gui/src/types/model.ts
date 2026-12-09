@@ -83,6 +83,8 @@ export interface GuiAutomationSettings {
   /** 设置页自动胖次下拉列表。 */
   lootPlans: LootAutomationPlan[];
   lootStopCount: number;
+  /** 模拟器断开或游戏闪退导致任务失败时，重新连接并启动游戏后再重试。 */
+  autoRecover: boolean;
 }
 
 /** 强化安全策略；只支持显式手动只读预览，不进入 Scheduler。 */

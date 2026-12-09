@@ -42,6 +42,7 @@ export interface ConfigViewObject {
   lootPlanId: string;
   lootPlans: LootAutomationPlan[];
   lootStopCount: number;
+  autoRecover: boolean;
   intensifyTargetShip: string;
   intensifyMaterialShipTypes: string[];
   /** null 表示单批素材数量不设上限。 */

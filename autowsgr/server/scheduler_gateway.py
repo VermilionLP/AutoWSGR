@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import TypeAdapter, ValidationError
 
+from autowsgr.infra.logger import get_logger
 from autowsgr.scheduler.service.gateway import BackendCompletion, TaskStartError
 from autowsgr.server.device_lease import DeviceOperationBusyError, device_operation_lease
 
@@ -22,6 +23,8 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable
 
     from autowsgr.server.task_manager import TaskInfo, TaskManager
+
+_log = get_logger('scheduler')
 
 
 def _task_routes() -> Any:
@@ -165,6 +168,24 @@ class TaskManagerGateway:
         if seconds < 0:
             raise RuntimeError('浴室已满或修理失败')
         return int(seconds)
+
+    # ── 掉线恢复 ────────────────────────────────────────────────────────────
+
+    async def recover_device(self) -> None:
+        from autowsgr.ops.startup import ensure_game_ready
+
+        ctx = self._context()
+
+        def recover() -> None:
+            try:
+                ctx.ctrl.disconnect()
+            except Exception as error:
+                _log.debug('[Scheduler] 恢复前断开设备失败: {}', error)
+            ctx.ctrl.connect()
+            ensure_game_ready(ctx, ctx.config.account.game_app)
+
+        async with _device_lease('scheduler:recover-device'):
+            await asyncio.to_thread(recover)
 
     # ── 掉落计数 ────────────────────────────────────────────────────────────
 

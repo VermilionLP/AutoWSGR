@@ -76,6 +76,10 @@ class SchedulerGateway(Protocol):
         """OCR 读取今日 (战利品数, 舰船数)，需要设备。"""
         ...
 
+    async def recover_device(self) -> None:
+        """掉线或游戏闪退后的恢复：重新连接设备并确保游戏回到主界面；失败时抛异常。"""
+        ...
+
     def read_drop_counts(self) -> tuple[int | None, int | None]:
         """读取进程内的今日 (战利品数, 舰船数)，不操作设备。"""
         ...

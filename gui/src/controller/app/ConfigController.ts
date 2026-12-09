@@ -51,6 +51,7 @@ const GUI_AUTOMATION_FIELDS = [
   'lootPlanId',
   'lootPlans',
   'lootStopCount',
+  'autoRecover',
 ] as const satisfies readonly (keyof GuiAutomationSettings)[];
 
 function guiAutomationFieldMatches(
@@ -344,6 +345,7 @@ export class ConfigController {
           )
         : null,
       autoDecisive: gui.autoDecisive,
+      autoRecover: gui.autoRecover,
       decisiveTemplateId: gui.decisiveTemplateId,
       autoLoot: gui.autoLoot,
       lootPlanSource: gui.lootPlanSource,
@@ -593,6 +595,7 @@ export class ConfigController {
       expeditionInterval: collected.expeditionInterval,
       battleTimes: collected.battleTimes,
       autoDecisive: collected.autoDecisive,
+      autoRecover: collected.autoRecover,
       decisiveTemplateId: collected.decisiveTemplateId,
       autoLoot: collected.autoLoot,
       lootPlanSource: collected.lootPlanSource,

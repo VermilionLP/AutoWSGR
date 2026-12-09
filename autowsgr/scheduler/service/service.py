@@ -304,6 +304,7 @@ class SchedulerService:
         self._config = config
         self.queue.set_expedition_interval(config.expedition_interval_minutes)
         self.queue.set_auto_expedition(config.auto_expedition)
+        self.queue.set_auto_recover(config.auto_recover)
         self.cron.update_config(config)
         self.automation.update_config(config)
 

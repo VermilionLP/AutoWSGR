@@ -164,6 +164,8 @@ async function runRendererTest(root, tempDirectory) {
       },
     ],
     lootStopCount: 17,
+    // 掉线自动恢复默认开启，这里用非默认值验证往返保存。
+    autoRecover: false,
     intensifyTargetShip: '胡德',
     intensifyMaterialShipTypes: ['CL', 'DD'],
     intensifyMaxMaterials: 4,
@@ -1633,6 +1635,7 @@ async function runRendererTest(root, tempDirectory) {
       lootPlanId: 'bettle-old-8-5AI六潜胖次.yaml',
       lootPlans: structuredClone(DEFAULT_LOOT_PLANS),
       lootStopCount: 12,
+      autoRecover: true,
     },
     '部分 GUI JSON 没有按字段优先级与 YAML 合并',
   );
@@ -2438,6 +2441,7 @@ async function runRendererTest(root, tempDirectory) {
     lootPlanId: sample.lootPlanId,
     lootPlans: sample.lootPlans,
     lootStopCount: sample.lootStopCount,
+    autoRecover: sample.autoRecover,
   });
   rendererAssert.equal(savedGui.backend_port, sample.backendPort);
   rendererAssert.equal(
@@ -2675,6 +2679,7 @@ async function runRendererTest(root, tempDirectory) {
     'cfg-auto-normal-fight',
     'cfg-auto-decisive',
     'cfg-decisive-template',
+    'cfg-auto-recover',
     'cfg-auto-loot',
     'cfg-loot-plan',
     'cfg-loot-stop-count',

@@ -96,6 +96,7 @@ export class AutomationSync {
       auto_loot: gui.autoLoot && lootTask !== null,
       loot_task: lootTask,
       loot_stop_count: gui.lootStopCount,
+      auto_recover: gui.autoRecover,
     };
   }
 

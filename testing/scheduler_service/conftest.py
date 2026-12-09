@@ -201,6 +201,13 @@ class FakeGateway:
     def task_outcome(self, backend_task_id: str) -> BackendCompletion | None:
         return self.outcomes.get(backend_task_id)
 
+    recover_error: Exception | None = None
+
+    async def recover_device(self) -> None:
+        self.calls.append('recover')
+        if self.recover_error is not None:
+            raise self.recover_error
+
     async def check_expedition(self) -> None:
         self.calls.append('expedition')
 

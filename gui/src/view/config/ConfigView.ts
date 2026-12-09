@@ -88,6 +88,7 @@ export class ConfigView {
   private battleTimes = element<HTMLInputElement>('cfg-battle-times');
   private autoNormalFight = element<HTMLInputElement>('cfg-auto-normal-fight');
   private autoDecisive = element<HTMLInputElement>('cfg-auto-decisive');
+  private autoRecover = element<HTMLInputElement>('cfg-auto-recover');
   private decisiveTemplate = element<HTMLSelectElement>('cfg-decisive-template');
   private autoLoot = element<HTMLInputElement>('cfg-auto-loot');
   private lootStopCount = element<HTMLInputElement>('cfg-loot-stop-count');
@@ -260,6 +261,7 @@ export class ConfigView {
       vo.normalFightRemaining,
     );
     this.autoDecisive.checked = vo.autoDecisive;
+    this.autoRecover.checked = vo.autoRecover;
     this.decisiveTemplate.value = vo.decisiveTemplateId;
     this.automationView.showLootPlans(
       vo.lootPlans,
@@ -361,6 +363,7 @@ export class ConfigView {
       normalFightTasks: this.automationView.getNormalFightTasks(),
       normalFightRemaining: this.automationView.getNormalFightRemaining(),
       autoDecisive: this.autoDecisive.checked,
+      autoRecover: this.autoRecover.checked,
       decisiveTemplateId: normalizeDecisiveAutomationSource(
         this.decisiveTemplate.value,
       ),

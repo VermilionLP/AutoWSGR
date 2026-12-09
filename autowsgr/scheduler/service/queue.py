@@ -21,6 +21,7 @@ import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
+from autowsgr.infra.error_codes import ErrorCode, classify_text
 from autowsgr.infra.logger import get_logger
 from autowsgr.scheduler.service.clock import date_key
 from autowsgr.scheduler.service.gateway import TaskStartError
@@ -68,6 +69,16 @@ MIN_REPAIR_SECONDS = 60
 MAX_REPAIR_SECONDS = 86400
 STOP_MONITOR_INTERVAL_SECONDS = 1.0
 EXPEDITION_TICK_SECONDS = 1.0
+
+
+# 自动恢复只处理设备或游戏状态问题；船坞满、识别失败等不会因重连而好转。
+_RECOVERABLE_CODES = frozenset(
+    {
+        ErrorCode.EMULATOR_DISCONNECTED,
+        ErrorCode.EMULATOR_NOT_FOUND,
+        ErrorCode.GAME_NOT_RUNNING,
+    }
+)
 
 
 class SchedulerStopError(RuntimeError):
@@ -152,6 +163,11 @@ class QueueScheduler:
         self._expedition_ticker: TimerHandle | None = None
         self._expedition_remaining: int | None = None
         self._bathing: dict[str, float] = {}
+
+        # 掉线自动恢复：每个物理轮次最多一次
+        self._auto_recover = True
+        self._recovering = False
+        self._recovered_ids: set[str] = set()
 
         # 停止条件
         self._tracked_date = ''
@@ -307,6 +323,10 @@ class QueueScheduler:
         if self._expedition_trigger is not None:
             self._start_expedition_timer()
 
+    def set_auto_recover(self, enabled: bool) -> None:
+        """开关掉线自动恢复（模拟器断开、游戏闪退后重新连接并启动游戏再重试）。"""
+        self._auto_recover = enabled
+
     def set_auto_expedition(self, enabled: bool) -> None:
         self._auto_expedition = enabled
         if not enabled:
@@ -455,7 +475,7 @@ class QueueScheduler:
     # ── 消费循环 ────────────────────────────────────────────────────────────
 
     async def _consume_next(self) -> None:  # noqa: PLR0911
-        if not self._system_active or self._current is not None:
+        if not self._system_active or self._current is not None or self._recovering:
             return
         if self._paused or not self._queue:
             self._set_status(SchedulerStatus.IDLE)
@@ -532,6 +552,31 @@ class QueueScheduler:
             if self._starting_task_id == task.id:
                 self._starting_task_id = None
                 self._pending_completions.clear()
+
+    async def _try_recover(self, task: SchedulerTask, error: str | None) -> None:
+        """掉线或游戏闪退导致的失败：重新连接设备并启动游戏，然后照常进入重试流程。
+
+        每个物理轮次最多尝试一次；恢复期间不启动其他任务，避免与恢复操作争用设备。
+        """
+        if not self._auto_recover or not self._system_active or task.id in self._recovered_ids:
+            return
+        code = classify_text(error)
+        if code not in _RECOVERABLE_CODES:
+            return
+        self._recovered_ids.add(task.id)
+        self._recovering = True
+        self._emit_log(
+            'warn',
+            f'任务「{task.name}」因设备或游戏异常失败，正在自动恢复（重新连接模拟器并启动游戏）…',
+        )
+        try:
+            await self._gateway.recover_device()
+        except Exception as recover_error:
+            self._emit_log('error', f'自动恢复失败：{recover_error}')
+        else:
+            self._emit_log('info', '自动恢复完成，按原计划重试')
+        finally:
+            self._recovering = False
 
     def _schedule_retry(self, task: SchedulerTask, reason: str) -> bool:
         """5 秒后重试；重试已耗尽或系统未激活时返回 ``False``。"""
@@ -612,6 +657,7 @@ class QueueScheduler:
                 await self._consume_next()
                 return
             reason = f'执行失败：{error}' if error else '执行失败'
+            await self._try_recover(finished, error)
             if self._schedule_retry(finished, reason):
                 return
             self._emit_log(

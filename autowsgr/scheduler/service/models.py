@@ -216,6 +216,10 @@ class AutomationConfig(BaseModel):
     auto_loot: bool = False
     loot_task: PrebuiltTask | None = None
     loot_stop_count: int = Field(default=50, ge=1, le=50)
+    auto_recover: bool = Field(
+        default=True,
+        description='模拟器断开或游戏闪退导致任务失败时，重新连接并启动游戏后再重试（每轮最多一次）',
+    )
 
     model_config = {'extra': 'forbid'}
 

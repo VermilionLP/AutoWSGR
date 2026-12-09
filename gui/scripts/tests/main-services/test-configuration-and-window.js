@@ -453,6 +453,7 @@ function testGuiConfigurationService() {
     lootPlanId: 'bettle-用户胖次测试.yaml',
     lootPlans: userLootPlans,
     lootStopCount: 16,
+    autoRecover: true,
   });
   assert.deepEqual(service.automation(), {
     exists: true,
@@ -466,6 +467,7 @@ function testGuiConfigurationService() {
       lootPlanId: 'bettle-用户胖次测试.yaml',
       lootPlans: userLootPlans,
       lootStopCount: 16,
+      autoRecover: true,
     },
   });
   assert.deepEqual(service.setAutomation({
@@ -488,6 +490,7 @@ function testGuiConfigurationService() {
     lootPlanId: 'bettle-old-9-2ADGHM速刷胖次.yaml',
     lootPlans: [],
     lootStopCount: 16,
+    autoRecover: true,
   });
   assert.deepEqual(service.setAutomation({
     expeditionInterval: 999,
@@ -507,6 +510,7 @@ function testGuiConfigurationService() {
     lootPlanId: 'bettle-old-8-5AI六潜胖次.yaml',
     lootPlans: DEFAULT_LOOT_PLANS,
     lootStopCount: 50,
+    autoRecover: true,
   });
   assert.deepEqual(service.automation(), {
     exists: true,
@@ -520,6 +524,7 @@ function testGuiConfigurationService() {
       lootPlanId: 'bettle-old-8-5AI六潜胖次.yaml',
       lootPlans: DEFAULT_LOOT_PLANS,
       lootStopCount: 50,
+      autoRecover: true,
     },
   });
 
@@ -574,6 +579,7 @@ function testGuiConfigurationService() {
       lootPlanId: 'bettle-old-8-5AI六潜胖次.yaml',
       lootPlans: DEFAULT_LOOT_PLANS,
       lootStopCount: 50,
+      autoRecover: true,
     },
   });
   assert.deepEqual(
@@ -626,6 +632,7 @@ function testGuiConfigurationService() {
       lootPlanId: 'bettle-old-8-5AI六潜胖次.yaml',
       lootPlans: DEFAULT_LOOT_PLANS,
       lootStopCount: 50,
+      autoRecover: true,
     },
     preserved: 'keep',
     legacy_decisive_automation: {

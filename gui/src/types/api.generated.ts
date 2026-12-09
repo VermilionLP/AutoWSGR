@@ -1037,6 +1037,12 @@ export interface components {
              * @default 50
              */
             loot_stop_count?: number;
+            /**
+             * Auto Recover
+             * @description 模拟器断开或游戏闪退导致任务失败时，重新连接并启动游戏后再重试（每轮最多一次）
+             * @default true
+             */
+            auto_recover?: boolean;
         };
         /**
          * AutomationConfigRequest
@@ -1098,6 +1104,12 @@ export interface components {
              * @default 50
              */
             loot_stop_count?: number;
+            /**
+             * Auto Recover
+             * @description 模拟器断开或游戏闪退导致任务失败时，重新连接并启动游戏后再重试（每轮最多一次）
+             * @default true
+             */
+            auto_recover?: boolean;
         };
         /** @enum {string} */
         BattleResultGrade: "D" | "C" | "B" | "A" | "S" | "SS";

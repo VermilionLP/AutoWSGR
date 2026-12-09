@@ -1847,6 +1847,12 @@
             "minimum": 1.0,
             "title": "Loot Stop Count",
             "default": 50
+          },
+          "auto_recover": {
+            "type": "boolean",
+            "title": "Auto Recover",
+            "description": "模拟器断开或游戏闪退导致任务失败时，重新连接并启动游戏后再重试（每轮最多一次）",
+            "default": true
           }
         },
         "additionalProperties": false,
@@ -1937,6 +1943,12 @@
             "minimum": 1.0,
             "title": "Loot Stop Count",
             "default": 50
+          },
+          "auto_recover": {
+            "type": "boolean",
+            "title": "Auto Recover",
+            "description": "模拟器断开或游戏闪退导致任务失败时，重新连接并启动游戏后再重试（每轮最多一次）",
+            "default": true
           }
         },
         "additionalProperties": false,

@@ -43,6 +43,8 @@ export interface GuiAutomationSettings {
   lootPlanId: string;
   lootPlans: LootAutomationPlan[];
   lootStopCount: number;
+  /** 掉线自动恢复，默认开启。 */
+  autoRecover: boolean;
 }
 
 export interface GuiConfigurationDependencies {
@@ -342,6 +344,9 @@ export class GuiConfigurationService {
     if (lootStopCount !== null) {
       settings.lootStopCount = lootStopCount;
     }
+    if (typeof value.autoRecover === 'boolean') {
+      settings.autoRecover = value.autoRecover;
+    }
     if (rewritten) {
       this.store.write({ automation: rewritten });
     }
@@ -457,6 +462,7 @@ export class GuiConfigurationService {
           Math.trunc(Number(settings?.lootStopCount) || 50),
         ),
       ),
+      autoRecover: settings?.autoRecover !== false,
     };
     return normalized;
   }
