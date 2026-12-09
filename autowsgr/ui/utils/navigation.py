@@ -101,8 +101,8 @@ def wait_for_page(
     Parameters
     ----------
     candidates:
-        当前页识别的候选页面名集合 (来自 UIStack), 收缩轮询日志中
-        全量识别的搜索空间;``None`` 时全量识别。
+        当前页识别的候选页面名集合 (来自 UIStack), 只在超时时用于识别当前页
+        写入错误信息;``None`` 时全量识别。
 
     Raises
     ------
@@ -125,16 +125,12 @@ def wait_for_page(
             )
             return screen
 
-        current = get_current_page(screen, candidates=candidates)
-        _log.debug(
-            '[UI] 等待 #{}: {} -> {}, 当前={}',
-            attempt,
-            source or '?',
-            target or '?',
-            current or '未知',
-        )
+        # 全量页面识别每次约 0.4-0.7 秒 (CPU), 只为日志服务; 仅在超时时识别一次,
+        # 用于错误信息与排查截图, 轮询期间不再拖慢到达判定。
+        _log.debug('[UI] 等待 #{}: {} -> {}', attempt, source or '?', target or '?')
 
         if time.monotonic() >= deadline:
+            current = get_current_page(screen, candidates=candidates)
             msg = (
                 f'等待超时: {source or "?"} -> {target or "?"}, '
                 f'{attempt} 次截图后仍未到达, 当前: {current or "未知"}'
@@ -154,7 +150,7 @@ def wait_leave_page(
     handle_overlays: bool = True,  # noqa: ARG001
     source: str = '',
     target: str = '',
-    candidates: set[str] | None = None,
+    candidates: set[str] | None = None,  # noqa: ARG001
     probe: bool = False,
 ) -> np.ndarray | None:
     """反复截图，直到 ``checker`` 返回 ``False`` (已离开)。
@@ -164,8 +160,7 @@ def wait_leave_page(
     Parameters
     ----------
     candidates:
-        当前页识别的候选页面名集合 (来自 UIStack), 收缩轮询日志中
-        全量识别的搜索空间;``None`` 时全量识别。
+        保留以兼容调用方; 离开判定只用 ``checker``, 不再做全量页面识别。
     probe:
         探测模式 — 超时是**预期结果之一** (如战役次数用尽的出征探测)。
         超时不抛异常、不保存 NavError 截图，返回 ``None`` 交由调用方判定；
@@ -181,8 +176,6 @@ def wait_leave_page(
     NavigationError
         超时仍在原页面 (仅 ``probe=False`` 时)。
     """
-    from autowsgr.ui.page import get_current_page
-
     deadline = time.monotonic() + timeout
     attempt = 0
     _log.debug('[UI] 等待离开: {} -> {} (超时 {:.1f}s)', source or '?', target or '?', timeout)
@@ -192,13 +185,12 @@ def wait_leave_page(
         screen = ctrl.screenshot()
 
         if not checker(screen):
-            current = get_current_page(screen, candidates=candidates)
+            # 调用方会自行识别新页面; 这里不再为日志做一次全量识别 (约 0.4-0.7 秒)。
             _log.debug(
-                '[UI] 已离开: {} -> {} (第 {} 次截图, 到达={})',
+                '[UI] 已离开: {} -> {} (第 {} 次截图)',
                 source or '?',
                 target or '?',
                 attempt,
-                current or '未知',
             )
             return screen
 
