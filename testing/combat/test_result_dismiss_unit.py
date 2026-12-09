@@ -237,14 +237,14 @@ class TestTerminalResult:
 
     def test_leaves_terminal_result_without_extra_clicks(self):
         """一次点击后整段等待窗口都认不出页面 → 视为已离开, 不再连点。"""
-        host, device, _ = _make_host([None] * 8, end_phase=CombatPhase.RESULT)
+        host, device, _ = _make_host([None] * 6, end_phase=CombatPhase.RESULT)
         host._click_result_until_closed(CombatPhase.RESULT)
         assert device.click.call_count == 1
 
     def test_terminal_still_retries_while_result_visible(self):
         """动画未播完 (仍是 RESULT) 时照常立即重试点击。"""
         host, device, _ = _make_host(
-            [CombatPhase.RESULT, CombatPhase.RESULT, *([None] * 8)],
+            [CombatPhase.RESULT, CombatPhase.RESULT, *([None] * 6)],
             end_phase=CombatPhase.RESULT,
         )
         host._click_result_until_closed(CombatPhase.RESULT)
@@ -253,7 +253,7 @@ class TestTerminalResult:
     def test_terminal_clicks_through_late_exp_page(self):
         """等待窗口内出现经验结算页 → 继续点击跳过, 再离开。"""
         host, device, _ = _make_host(
-            [None, None, None, CombatPhase.EXP_SETTLEMENT, *([None] * 8)],
+            [None, None, None, CombatPhase.EXP_SETTLEMENT, *([None] * 6)],
             end_phase=CombatPhase.RESULT,
             collect_result_info=False,
         )
@@ -270,3 +270,16 @@ class TestTerminalResult:
         )
         host._click_result_until_closed(CombatPhase.RESULT)
         assert device.click.call_count == 2
+
+    def test_terminal_only_matches_result_follow_up_pages(self):
+        """终态轮询只比对 RESULT / 经验页 / 捞船页, 不再比对地图类模板 (每次轮询更快)。"""
+        host, _, recognizer = _make_host([None] * 6, end_phase=CombatPhase.RESULT)
+        host._click_result_until_closed(
+            CombatPhase.RESULT, pass_through=(CombatPhase.EXP_SETTLEMENT,)
+        )
+        candidates = recognizer.identify_current.call_args.args[1]
+        assert set(candidates) == {
+            CombatPhase.RESULT,
+            CombatPhase.EXP_SETTLEMENT,
+            CombatPhase.GET_SHIP,
+        }

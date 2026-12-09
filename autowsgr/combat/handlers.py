@@ -553,13 +553,18 @@ class PhaseHandlersMixin:
             识别到即**继续点击跳过**的过渡页 (快速穿行模式的 EXP_SETTLEMENT)。
         """
         successors = self._result_successors(phase)
-        candidates = [phase, *pass_through, *successors]
         # 战役 / 决战等单场模式以 RESULT 为终态: 点击后回到的战役页不是战斗状态,
         # 认不出来是正常的。整个轮询窗口都认不出 RESULT 即视为已离开, 不再连点
         # (此前每场要连点 6 次、白等 16-19 秒)。
-        # 终态下等待窗口加倍 (约 2.4 秒), 给经验结算页等过渡留足出现时间。
         terminal = phase == CombatPhase.RESULT and self._plan.end_phase == CombatPhase.RESULT
-        window = polls * 2 if terminal else polls
+        if terminal:
+            # 终态之后只可能出现经验结算页或捞船页; 只比对这几种模板, 每次轮询
+            # 从约 1.2 秒降到约 0.4 秒。等待窗口略加长, 给经验页留足出现时间。
+            successors = [
+                p for p in successors if p in (CombatPhase.EXP_SETTLEMENT, CombatPhase.GET_SHIP)
+            ]
+        candidates = list(dict.fromkeys([phase, *pass_through, *successors]))
+        window = polls + 2 if terminal else polls
         for attempt in range(1, attempts + 1):
             click_result(self._device)
             for _ in range(window):
