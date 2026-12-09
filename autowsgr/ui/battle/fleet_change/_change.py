@@ -327,7 +327,9 @@ class FleetChangeMixin(FleetAlignmentMixin):
         selectors += [None] * (6 - len(selectors))
 
         # Step 3：主选全部保留，candidate-only 通过全局回溯分配唯一备选。
-        assigned = self._plan_target_options(selectors)
+        # 最近选不上的主选直接视为不可用 (有备选时), 避免每轮都重新搜索。
+        remembered = self._remembered_for_plan(selectors)
+        assigned = self._plan_target_options(selectors, (), remembered)
         if assigned is None:
             _log.error('[准备页] YAML校验: 不通过，目标编队无法满足主选和同舰唯一约束')
             return False
@@ -343,6 +345,7 @@ class FleetChangeMixin(FleetAlignmentMixin):
         assigned = self._plan_target_options(
             selectors,
             current,
+            remembered := self._without_present_ships(remembered, current),
         )
         if assigned is None:
             _log.info('[准备页] 最终编队: {}', current)
@@ -375,7 +378,7 @@ class FleetChangeMixin(FleetAlignmentMixin):
             selectors,
             assigned,
         )
-        unavailable: set[tuple[int, ShipSelector]] = set()
+        unavailable: set[tuple[int, ShipSelector]] = set(remembered)
         locked: dict[int, ShipSelector] = {}
         for attempt in range(_MAX_SET_RETRIES + 1):
             names = self._target_names(assigned)

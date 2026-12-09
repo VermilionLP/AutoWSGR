@@ -2917,3 +2917,111 @@ class TestFleetAlignment:
 
         assert current == ['A', 'B', None, None, None, None]
         ctrl.swipe.assert_called_once()
+
+
+class TestUnavailablePrimaryMemory:
+    """主选选不上后跨轮次直接使用备选, 不再每轮重新搜索。"""
+
+    @staticmethod
+    def _rule() -> FleetSlotRule:
+        return _rule(
+            {
+                'name': '密苏里',
+                'ship_type': ['BB'],
+                'min_level': 100,
+                'candidates': [{'name': '衣阿华'}],
+            },
+        )
+
+    @staticmethod
+    def _run_round(
+        ctx: GameContext,
+        rule: FleetSlotRule,
+        current: list[str | None],
+    ) -> tuple[BattlePreparationPage, MagicMock, MagicMock]:
+        page = BattlePreparationPage(ctx)
+        primary = rule.primary
+        assert primary is not None
+        with (
+            patch.object(
+                page,
+                'detect_fleet_snapshot',
+                side_effect=[_snapshot(current) for _ in range(4)],
+            ),
+            patch.object(
+                page,
+                '_try_select_option',
+                return_value=_ShipSelection(None, primary),
+            ) as select_option,
+            patch.object(page, '_change_single_ship') as change_ship,
+            patch('autowsgr.ui.battle.fleet_change._change.time.sleep'),
+        ):
+            assert page.change_fleet(None, [rule])
+        return page, select_option, change_ship
+
+    def test_second_round_uses_candidate_without_searching_primary(self):
+        ctx = _make_ctx(MagicMock(spec=AndroidController))
+        rule = self._rule()
+        current = ['衣阿华', None, None, None, None, None]
+
+        _, first_select, _ = self._run_round(ctx, rule, current)
+        first_select.assert_called_once()
+        assert '密苏里' in ctx.unavailable_primary_ships
+
+        page, second_select, change_ship = self._run_round(ctx, rule, current)
+        second_select.assert_not_called()
+        change_ship.assert_not_called()
+        assert page.last_changed_fleet == current
+
+    def test_expired_memory_retries_primary(self):
+        ctx = _make_ctx(MagicMock(spec=AndroidController))
+        ctx.unavailable_primary_ships['密苏里'] = 0.0  # 早已过期
+        rule = self._rule()
+
+        _, select_option, _ = self._run_round(
+            ctx,
+            rule,
+            ['衣阿华', None, None, None, None, None],
+        )
+
+        select_option.assert_called_once()
+
+    def test_remembered_primary_already_in_fleet_is_kept(self):
+        """记住的主选若已在队中 (例如手动放回), 仍按主选校验, 不换成备选。"""
+        ctx = _make_ctx(MagicMock(spec=AndroidController))
+        ctx.unavailable_primary_ships['密苏里'] = float('inf')
+        rule = self._rule()
+        primary = rule.primary
+        assert primary is not None
+        current = ['密苏里', None, None, None, None, None]
+        page = BattlePreparationPage(ctx)
+
+        with (
+            patch.object(
+                page,
+                'detect_fleet_snapshot',
+                side_effect=[_snapshot(current) for _ in range(4)],
+            ),
+            patch.object(
+                page,
+                '_try_select_option',
+                return_value=_ShipSelection('密苏里', primary),
+            ) as select_option,
+            patch.object(page, '_change_single_ship') as change_ship,
+            patch('autowsgr.ui.battle.fleet_change._change.time.sleep'),
+        ):
+            assert page.change_fleet(None, [rule])
+
+        select_option.assert_called_once_with(0, primary)
+        change_ship.assert_not_called()
+        assert page.last_changed_fleet == current
+
+    def test_primary_without_candidates_is_never_remembered(self):
+        ctx = _make_ctx(MagicMock(spec=AndroidController))
+        page = BattlePreparationPage(ctx)
+        rule = _rule({'name': '密苏里'})
+        assert rule.primary is not None
+
+        page._remember_unavailable_primary(rule, rule.primary)
+
+        assert ctx.unavailable_primary_ships == {}

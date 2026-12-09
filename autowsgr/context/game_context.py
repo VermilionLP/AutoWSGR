@@ -129,6 +129,12 @@ class GameContext:
     active_fleet_updated_at: float = 0.0
     """出击舰队编成或血量最近一次更新的时间 (``time.time()``)；从未出击为 0。"""
 
+    unavailable_primary_ships: dict[str, float] = field(default_factory=dict)
+    """换船时最近选不上的主选舰名 → 过期时间 (``time.monotonic()``)。
+
+    有效期内直接使用备选, 不再每轮进选船页重新搜索。
+    """
+
     active_fight_tasks: int = 0
     """当前正在执行的战斗任务数。由 TaskScheduler 维护，用于判断是否可以安全执行浴室维修等会占用舰队的操作。"""
 
