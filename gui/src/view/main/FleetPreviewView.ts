@@ -205,29 +205,45 @@ export class FleetPreviewView {
         displayName: preview.name,
       }));
     } else {
+      const placeholder = document.createElement('div');
+      placeholder.className = 'current-fleet-placeholder';
       const unknown = document.createElement('span');
       unknown.className = 'current-fleet-card-unknown';
       unknown.textContent = displayName;
-      card.append(unknown);
+      placeholder.append(unknown);
+      card.append(placeholder);
     }
 
-    if (preview.level) {
-      const level = document.createElement('span');
-      level.className = 'current-fleet-level';
-      level.textContent = `Lv.${preview.level}`;
-      card.append(level);
-    }
-    if (preview.damage) {
-      const hp = document.createElement('div');
-      hp.className = 'current-fleet-hp';
-      hp.dataset['damage'] = preview.damage;
-      const fill = document.createElement('span');
-      fill.className = 'current-fleet-hp-fill';
-      hp.append(fill);
-      const label = document.createElement('span');
-      label.className = 'current-fleet-hp-label';
-      label.textContent = DAMAGE_LABELS[preview.damage];
-      card.append(hp, label);
+    // 实时状态放在立绘下方单独一行，避免被立绘自身的图层盖住。
+    if (preview.level || preview.damage) {
+      card.classList.add('has-status');
+      const status = document.createElement('div');
+      status.className = 'current-fleet-status';
+      if (preview.damage) {
+        const hp = document.createElement('div');
+        hp.className = 'current-fleet-hp';
+        hp.dataset['damage'] = preview.damage;
+        const fill = document.createElement('span');
+        fill.className = 'current-fleet-hp-fill';
+        hp.append(fill);
+        status.append(hp);
+      }
+      const text = document.createElement('div');
+      text.className = 'current-fleet-status-text';
+      if (preview.level) {
+        const level = document.createElement('span');
+        level.className = 'current-fleet-level';
+        level.textContent = `Lv.${preview.level}`;
+        text.append(level);
+      }
+      if (preview.damage && preview.damage !== 'normal') {
+        const label = document.createElement('span');
+        label.className = 'current-fleet-hp-label';
+        label.textContent = DAMAGE_LABELS[preview.damage];
+        text.append(label);
+      }
+      status.append(text);
+      card.append(status);
     }
     return card;
   }

@@ -1645,10 +1645,10 @@ input[type=checkbox]:focus-visible {
   grid-template-rows: minmax(0, 1fr);
   gap: 8px;
   width: 100%;
-  max-width: 720px;
+  max-width: 760px;
   height: 100%;
   min-height: 0;
-  align-items: stretch;
+  align-items: end;
   justify-items: center;
 }
 
@@ -1656,23 +1656,36 @@ input[type=checkbox]:focus-visible {
   display: none;
 }
 
+/* 卡片宽度按可用高度和立绘比例 (128×200) 计算，立绘填满卡片，不留空隙 */
+.current-fleet-stage {
+  container-type: size;
+}
+
 .current-fleet-card {
+  --status-height: 0px;
   position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, (100cqh - var(--status-height)) * 0.64, 124px);
   min-width: 0;
-  height: 100%;
-  max-width: 100%;
-  max-height: 190px;
-  aspect-ratio: 128/200;
   overflow: hidden;
   color: #fff;
-  background: var(--bg-inset);
-  border: 1px solid var(--border);
   border-radius: 4px;
 }
 
-.current-fleet-card > .fleet-ship-artwork {
+.current-fleet-card > .fleet-ship-artwork,
+.current-fleet-card > .current-fleet-placeholder {
+  flex: none;
   width: 100%;
-  height: 100%;
+  height: auto;
+  aspect-ratio: 128/200;
+}
+
+.current-fleet-placeholder {
+  position: relative;
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+  border-radius: 4px;
 }
 
 .current-fleet-card .fleet-ship-type-icon {
@@ -1696,34 +1709,54 @@ input[type=checkbox]:focus-visible {
   line-height: 1.3;
 }
 
-/* 实时状态：等级角标 + 三档血条（正常 / 中破 / 大破） */
-.current-fleet-card[data-damage] .fleet-ship-name {
-  bottom: 14px;
+/* 实时状态：立绘下方一行，三档血条（正常 / 中破 / 大破）+ 等级 */
+.current-fleet-card.has-status {
+  --status-height: 32px;
+}
+
+.current-fleet-status {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 3px;
+  height: var(--status-height);
+  padding: 4px 3px 0;
+  color: var(--text);
+}
+
+.current-fleet-status-text {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
 }
 
 .current-fleet-level {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  padding: 0 4px;
-  border-radius: 3px;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.6);
-  font-size: 12px;
   font-weight: 700;
-  line-height: 18px;
   font-variant-numeric: tabular-nums;
 }
 
+.current-fleet-hp-label {
+  font-weight: 700;
+}
+
+.current-fleet-card[data-damage=moderate] .current-fleet-hp-label {
+  color: var(--warning);
+}
+
+.current-fleet-card[data-damage=severe] .current-fleet-hp-label {
+  color: var(--danger);
+}
+
 .current-fleet-hp {
-  position: absolute;
-  right: 4%;
-  bottom: 4px;
-  left: 4%;
-  height: 6px;
+  height: 5px;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.65);
+  background: var(--bg-inset);
 }
 
 .current-fleet-hp-fill {
@@ -1745,38 +1778,8 @@ input[type=checkbox]:focus-visible {
   background: var(--danger);
 }
 
-.current-fleet-hp-label {
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  display: none;
-  padding: 0 5px;
-  border-radius: 3px;
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 18px;
-}
-
-.current-fleet-card[data-damage=moderate] .current-fleet-hp-label {
-  display: block;
-  background: color-mix(in srgb, var(--warning) 85%, #000);
-}
-
 .current-fleet-card[data-damage=severe] {
-  border-color: var(--danger);
-  box-shadow: 0 0 0 1px var(--danger);
-}
-
-.current-fleet-card[data-damage=severe] .current-fleet-hp-label {
-  display: block;
-  background: color-mix(in srgb, var(--danger) 85%, #000);
-}
-
-/* 中破 / 大破时右上角显示状态标签，舰种图标让位 */
-.current-fleet-card[data-damage=moderate] .fleet-ship-type-icon,
-.current-fleet-card[data-damage=severe] .fleet-ship-type-icon {
-  display: none;
+  filter: drop-shadow(0 0 3px var(--danger));
 }
 
 .current-fleet-card-unknown {
