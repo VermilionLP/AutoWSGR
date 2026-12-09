@@ -23,6 +23,18 @@ function run(cmd, opts = {}) {
   execSync(cmd, { stdio: 'inherit', windowsHide: true, timeout: 300000, ...opts });
 }
 
+/**
+ * 用 Windows 自带的 bsdtar 解压 zip。
+ * 不用 powershell Expand-Archive：从 PowerShell 7 启动时（如 GitHub Actions）它会
+ * 加载不兼容的 Archive 模块而解压失败，且退出码仍为 0。显式使用 System32 下的
+ * tar.exe，避免 PATH 里 Git 自带的 GNU tar（不支持 zip）。
+ */
+function extractZip(zipPath, destination) {
+  fs.mkdirSync(destination, { recursive: true });
+  const tar = path.join(process.env.SystemRoot || 'C:/Windows', 'System32', 'tar.exe');
+  run(`"${tar}" -xf "${zipPath}" -C "${destination}"`);
+}
+
 async function main() {
   // 如果 adb.exe 已存在，跳过
   if (fs.existsSync(ADB_EXE)) {
@@ -50,7 +62,7 @@ async function main() {
   if (fs.existsSync(extractDir)) {
     fs.rmSync(extractDir, { recursive: true, force: true });
   }
-  run(`powershell -NoProfile -Command "Expand-Archive -Path '${zipPath}' -DestinationPath '${extractDir}' -Force"`);
+  extractZip(zipPath, extractDir);
 
   // platform-tools/ 是解压后的子目录
   const ptDir = path.join(extractDir, 'platform-tools');

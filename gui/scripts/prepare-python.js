@@ -21,6 +21,18 @@ function run(cmd, opts = {}) {
   execSync(cmd, { stdio: 'inherit', windowsHide: true, timeout: 600000, ...opts });
 }
 
+/**
+ * 用 Windows 自带的 bsdtar 解压 zip。
+ * 不用 powershell Expand-Archive：从 PowerShell 7 启动时（如 GitHub Actions）它会
+ * 加载不兼容的 Archive 模块而解压失败，且退出码仍为 0。显式使用 System32 下的
+ * tar.exe，避免 PATH 里 Git 自带的 GNU tar（不支持 zip）。
+ */
+function extractZip(zipPath, destination) {
+  fs.mkdirSync(destination, { recursive: true });
+  const tar = path.join(process.env.SystemRoot || 'C:/Windows', 'System32', 'tar.exe');
+  run(`"${tar}" -xf "${zipPath}" -C "${destination}"`);
+}
+
 function ensureVCRedist() {
   console.log('[5/5] 检查 VC++ Redistributable…');
   const redistDir = path.join(ROOT, 'redist');
@@ -80,7 +92,10 @@ async function main() {
     fs.mkdirSync(PYTHON_DIR, { recursive: true });
   }
 
-  run(`powershell -NoProfile -Command "Expand-Archive -Path '${zipPath}' -DestinationPath '${PYTHON_DIR}' -Force"`);
+  extractZip(zipPath, PYTHON_DIR);
+  if (!fs.existsSync(PYTHON_EXE)) {
+    throw new Error(`解压后未找到 ${PYTHON_EXE}`);
+  }
 
   console.log('[3/4] 配置 ._pth 文件并安装 pip…');
   const pthFile = path.join(PYTHON_DIR, `python312._pth`);
