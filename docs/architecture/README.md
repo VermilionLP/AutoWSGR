@@ -38,6 +38,7 @@
 | **ops**       | `autowsgr/ops/`      | 战斗 Runner、远征、修理、建造等操作     | [ops.md](ops.md)                             |
 | **scheduler** | `autowsgr/scheduler/` | 启动器、任务调度                     | [scheduler-and-server.md](scheduler-and-server.md) |
 | **server**    | `autowsgr/server/`   | FastAPI HTTP/WebSocket 接口       | [scheduler-and-server.md](scheduler-and-server.md) |
+| **scheduler.service** | `autowsgr/scheduler/service/` | 后端任务调度器 (/api/scheduler, /ws/events) | [backend-scheduler.md](backend-scheduler.md) |
 | **context**   | `autowsgr/context/`  | 游戏上下文 (状态聚合)                | [context-and-config.md](context-and-config.md) |
 
 ---
@@ -216,4 +217,5 @@ autowsgr/
 | [combat-engine.md](combat-engine.md)                | 战斗状态机、CombatPlan、阶段处理器、视觉识别器         |
 | [ops.md](ops.md)                                    | 战斗 Runner、非战斗操作、启动与导航                   |
 | [scheduler-and-server.md](scheduler-and-server.md)  | Launcher 启动链、TaskScheduler、FastAPI HTTP 服务     |
+| [backend-scheduler.md](backend-scheduler.md)  | 后端任务调度器：规则、接口、事件与持久化     |
 | [infra.md](infra.md)                                | 通道日志、异常层级、文件工具、枚举类型、数据文件        |

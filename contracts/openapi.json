@@ -789,6 +789,263 @@
           }
         }
       }
+    },
+    "/api/scheduler/snapshot": {
+      "get": {
+        "tags": [
+          "scheduler"
+        ],
+        "summary": "Scheduler Snapshot",
+        "description": "完整快照：状态、当前任务、就绪队列、等待中任务、远征倒计时、额度与 Cron 状态。",
+        "operationId": "scheduler_snapshot_api_scheduler_snapshot_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SchedulerSnapshot_"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scheduler/tasks": {
+      "post": {
+        "tags": [
+          "scheduler"
+        ],
+        "summary": "Scheduler Add Task",
+        "description": "加入逻辑任务 (不会自动开始消费)。",
+        "operationId": "scheduler_add_task_api_scheduler_tasks_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchedulerAddTaskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SchedulerAddTaskResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scheduler/tasks/{task_id}": {
+      "delete": {
+        "tags": [
+          "scheduler"
+        ],
+        "summary": "Scheduler Remove Task",
+        "description": "删除排队或等待中的任务；运行中的任务不能删除。",
+        "operationId": "scheduler_remove_task_api_scheduler_tasks__task_id__delete",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SchedulerRemoveTaskResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scheduler/tasks/move": {
+      "post": {
+        "tags": [
+          "scheduler"
+        ],
+        "summary": "Scheduler Move Task",
+        "description": "调整就绪队列顺序。",
+        "operationId": "scheduler_move_task_api_scheduler_tasks_move_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchedulerMoveTaskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SchedulerSnapshot_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scheduler/start": {
+      "post": {
+        "tags": [
+          "scheduler"
+        ],
+        "summary": "Scheduler Start",
+        "description": "开始 / 恢复消费队列 (解除手动暂停)。",
+        "operationId": "scheduler_start_api_scheduler_start_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SchedulerSnapshot_"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scheduler/stop": {
+      "post": {
+        "tags": [
+          "scheduler"
+        ],
+        "summary": "Scheduler Stop",
+        "description": "手动停止：等待当前轮退出后放回队列，队列保持暂停直到再次调用 start。",
+        "operationId": "scheduler_stop_api_scheduler_stop_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SchedulerSnapshot_"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scheduler/clear": {
+      "post": {
+        "tags": [
+          "scheduler"
+        ],
+        "summary": "Scheduler Clear",
+        "description": "清空就绪与等待中的任务 (不影响运行中的任务)。",
+        "operationId": "scheduler_clear_api_scheduler_clear_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SchedulerClearResponse_"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scheduler/automation": {
+      "put": {
+        "tags": [
+          "scheduler"
+        ],
+        "summary": "Scheduler Update Automation",
+        "description": "更新自动化配置 (远征、演习、战役、常规出击、决战、刷胖次)。",
+        "operationId": "scheduler_update_automation_api_scheduler_automation_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutomationConfigRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AutomationConfig_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -842,6 +1099,56 @@
         ],
         "title": "ApiResponse",
         "description": "通用 API 响应。"
+      },
+      "ApiResponse_AutomationConfig_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "description": "是否成功"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutomationConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "响应数据"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "消息"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "错误信息"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "success"
+        ],
+        "title": "ApiResponse[AutomationConfig]"
       },
       "ApiResponse_IntensifySnapshotPreviewResponse_": {
         "properties": {
@@ -943,6 +1250,206 @@
         ],
         "title": "ApiResponse[IntensifySnapshotSessionResponse]"
       },
+      "ApiResponse_SchedulerAddTaskResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "description": "是否成功"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SchedulerAddTaskResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "响应数据"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "消息"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "错误信息"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "success"
+        ],
+        "title": "ApiResponse[SchedulerAddTaskResponse]"
+      },
+      "ApiResponse_SchedulerClearResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "description": "是否成功"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SchedulerClearResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "响应数据"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "消息"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "错误信息"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "success"
+        ],
+        "title": "ApiResponse[SchedulerClearResponse]"
+      },
+      "ApiResponse_SchedulerRemoveTaskResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "description": "是否成功"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SchedulerRemoveTaskResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "响应数据"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "消息"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "错误信息"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "success"
+        ],
+        "title": "ApiResponse[SchedulerRemoveTaskResponse]"
+      },
+      "ApiResponse_SchedulerSnapshot_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "description": "是否成功"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SchedulerSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "响应数据"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "消息"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "错误信息"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "success"
+        ],
+        "title": "ApiResponse[SchedulerSnapshot]"
+      },
       "ApiResponse_TaskStatusResponse_": {
         "properties": {
           "success": {
@@ -1039,6 +1546,198 @@
         "type": "object",
         "title": "AutoIntensifyRequest",
         "description": "Autonomous intensify policy without a caller-selected target."
+      },
+      "AutomationConfig": {
+        "properties": {
+          "auto_expedition": {
+            "type": "boolean",
+            "title": "Auto Expedition",
+            "default": false
+          },
+          "expedition_interval_minutes": {
+            "type": "number",
+            "title": "Expedition Interval Minutes",
+            "description": "远征检查间隔 (分钟)，夹在 1..120",
+            "default": 15.0
+          },
+          "auto_exercise": {
+            "type": "boolean",
+            "title": "Auto Exercise",
+            "default": false
+          },
+          "exercise_fleet_id": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 1.0,
+            "title": "Exercise Fleet Id",
+            "default": 1
+          },
+          "auto_battle": {
+            "type": "boolean",
+            "title": "Auto Battle",
+            "default": false
+          },
+          "battle_type": {
+            "type": "string",
+            "title": "Battle Type",
+            "default": "困难潜艇"
+          },
+          "auto_normal_fight": {
+            "type": "boolean",
+            "title": "Auto Normal Fight",
+            "default": false
+          },
+          "normal_fight_tasks": {
+            "items": {
+              "$ref": "#/components/schemas/NormalFightAutomationTask"
+            },
+            "type": "array",
+            "title": "Normal Fight Tasks"
+          },
+          "auto_decisive": {
+            "type": "boolean",
+            "title": "Auto Decisive",
+            "default": false
+          },
+          "decisive_task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrebuiltTask"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "决战预构建请求 (系统预设、用户计划或旧决战计划)"
+          },
+          "auto_loot": {
+            "type": "boolean",
+            "title": "Auto Loot",
+            "default": false
+          },
+          "loot_task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrebuiltTask"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "loot_stop_count": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Loot Stop Count",
+            "default": 50
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AutomationConfig",
+        "description": "自动化配置 (来自 ``usersettings.yaml`` 与 ``gui_settings.json``)。"
+      },
+      "AutomationConfigRequest": {
+        "properties": {
+          "auto_expedition": {
+            "type": "boolean",
+            "title": "Auto Expedition",
+            "default": false
+          },
+          "expedition_interval_minutes": {
+            "type": "number",
+            "title": "Expedition Interval Minutes",
+            "description": "远征检查间隔 (分钟)，夹在 1..120",
+            "default": 15.0
+          },
+          "auto_exercise": {
+            "type": "boolean",
+            "title": "Auto Exercise",
+            "default": false
+          },
+          "exercise_fleet_id": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 1.0,
+            "title": "Exercise Fleet Id",
+            "default": 1
+          },
+          "auto_battle": {
+            "type": "boolean",
+            "title": "Auto Battle",
+            "default": false
+          },
+          "battle_type": {
+            "type": "string",
+            "title": "Battle Type",
+            "default": "困难潜艇"
+          },
+          "auto_normal_fight": {
+            "type": "boolean",
+            "title": "Auto Normal Fight",
+            "default": false
+          },
+          "normal_fight_tasks": {
+            "items": {
+              "$ref": "#/components/schemas/NormalFightAutomationTaskRequest"
+            },
+            "type": "array",
+            "title": "Normal Fight Tasks"
+          },
+          "auto_decisive": {
+            "type": "boolean",
+            "title": "Auto Decisive",
+            "default": false
+          },
+          "decisive_task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrebuiltDecisiveTaskRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "auto_loot": {
+            "type": "boolean",
+            "title": "Auto Loot",
+            "default": false
+          },
+          "loot_task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrebuiltFightTaskRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "loot_stop_count": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Loot Stop Count",
+            "default": 50
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AutomationConfigRequest",
+        "description": "自动化配置；常规出击、刷胖次、决战携带 GUI 预构建的请求。"
+      },
+      "BattleResultGrade": {
+        "type": "string",
+        "enum": [
+          "D",
+          "C",
+          "B",
+          "A",
+          "S",
+          "SS"
+        ]
       },
       "BuildStartRequest": {
         "properties": {
@@ -1264,6 +1963,86 @@
         "title": "CookRequest",
         "description": "烹饪请求。"
       },
+      "CronStateView": {
+        "properties": {
+          "last_exercise_run": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Exercise Run",
+            "description": "ISO 时间戳"
+          },
+          "last_battle_run": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Battle Run",
+            "description": "YYYY-MM-DD"
+          },
+          "last_decisive_run": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Decisive Run",
+            "description": "YYYY-MM-DD"
+          },
+          "last_loot_run": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Loot Run",
+            "description": "YYYY-MM-DD"
+          },
+          "exercise_pending": {
+            "type": "boolean",
+            "title": "Exercise Pending",
+            "default": false
+          },
+          "battle_pending": {
+            "type": "boolean",
+            "title": "Battle Pending",
+            "default": false
+          },
+          "normal_fight_pending": {
+            "type": "boolean",
+            "title": "Normal Fight Pending",
+            "default": false
+          },
+          "decisive_pending": {
+            "type": "boolean",
+            "title": "Decisive Pending",
+            "default": false
+          },
+          "loot_pending": {
+            "type": "boolean",
+            "title": "Loot Pending",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "CronStateView",
+        "description": "Cron 持久化时间戳与内存中的 pending 标记。"
+      },
       "DecisiveRequest": {
         "properties": {
           "type": {
@@ -1354,6 +2133,42 @@
         "type": "object",
         "title": "DestroyRequest",
         "description": "解装请求。"
+      },
+      "DropCountersView": {
+        "properties": {
+          "date_key": {
+            "type": "string",
+            "title": "Date Key"
+          },
+          "loot_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loot Count"
+          },
+          "ship_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ship Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date_key"
+        ],
+        "title": "DropCountersView",
+        "description": "进程内跟踪的今日掉落计数，每天切换时清零。"
       },
       "EventFightRequest": {
         "properties": {
@@ -2167,6 +2982,263 @@
         "title": "NodeDecisionRequest",
         "description": "单个地图节点的战术决策。"
       },
+      "NormalFightAutomationTask": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "在队列中显示的任务名"
+          },
+          "request": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Request",
+            "description": "与 POST /api/task/start 相同的 TaskRequest"
+          },
+          "stop_condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StopCondition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endpoint_nodes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endpoint Nodes"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BattleResultGrade"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "终点最低战果"
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap",
+            "description": "轮次间隔 (秒)，覆盖 request.gap"
+          },
+          "plan_name": {
+            "type": "string",
+            "title": "Plan Name",
+            "description": "计划文件名，参与额度键计算"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source",
+            "description": "计划来源 (system / user)"
+          },
+          "fleet_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fleet Id"
+          },
+          "fleet_preset_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fleet Preset Index"
+          },
+          "times": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Times",
+            "description": "每日执行上限 1..999，默认 1"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "request",
+          "plan_name"
+        ],
+        "title": "NormalFightAutomationTask",
+        "description": "自动常规出击的一个计划，身份字段决定每日额度的键。"
+      },
+      "NormalFightAutomationTaskRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "在队列中显示的任务名"
+          },
+          "request": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NormalFightRequest"
+              },
+              {
+                "$ref": "#/components/schemas/EventFightRequest"
+              }
+            ],
+            "title": "Request",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "event_fight": "#/components/schemas/EventFightRequest",
+                "normal_fight": "#/components/schemas/NormalFightRequest"
+              }
+            }
+          },
+          "stop_condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StopCondition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endpoint_nodes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endpoint Nodes"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BattleResultGrade"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "终点最低战果"
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap",
+            "description": "轮次间隔 (秒)，覆盖 request.gap"
+          },
+          "plan_name": {
+            "type": "string",
+            "title": "Plan Name",
+            "description": "计划文件名，参与额度键计算"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source",
+            "description": "计划来源 (system / user)"
+          },
+          "fleet_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fleet Id"
+          },
+          "fleet_preset_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fleet Preset Index"
+          },
+          "times": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Times",
+            "description": "每日执行上限 1..999，默认 1"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "request",
+          "plan_name"
+        ],
+        "title": "NormalFightAutomationTaskRequest"
+      },
       "NormalFightRequest": {
         "properties": {
           "type": {
@@ -2217,6 +3289,260 @@
         "type": "object",
         "title": "NormalFightRequest",
         "description": "常规战请求。"
+      },
+      "PrebuiltDecisiveTaskRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "在队列中显示的任务名"
+          },
+          "request": {
+            "$ref": "#/components/schemas/DecisiveRequest"
+          },
+          "stop_condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StopCondition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endpoint_nodes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endpoint Nodes"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BattleResultGrade"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "终点最低战果"
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap",
+            "description": "轮次间隔 (秒)，覆盖 request.gap"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "request"
+        ],
+        "title": "PrebuiltDecisiveTaskRequest"
+      },
+      "PrebuiltFightTaskRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "在队列中显示的任务名"
+          },
+          "request": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NormalFightRequest"
+              },
+              {
+                "$ref": "#/components/schemas/EventFightRequest"
+              }
+            ],
+            "title": "Request",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "event_fight": "#/components/schemas/EventFightRequest",
+                "normal_fight": "#/components/schemas/NormalFightRequest"
+              }
+            }
+          },
+          "stop_condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StopCondition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endpoint_nodes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endpoint Nodes"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BattleResultGrade"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "终点最低战果"
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap",
+            "description": "轮次间隔 (秒)，覆盖 request.gap"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "request"
+        ],
+        "title": "PrebuiltFightTaskRequest"
+      },
+      "PrebuiltTask": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "在队列中显示的任务名"
+          },
+          "request": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Request",
+            "description": "与 POST /api/task/start 相同的 TaskRequest"
+          },
+          "stop_condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StopCondition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endpoint_nodes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endpoint Nodes"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BattleResultGrade"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "终点最低战果"
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap",
+            "description": "轮次间隔 (秒)，覆盖 request.gap"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "request"
+        ],
+        "title": "PrebuiltTask",
+        "description": "GUI 预先构建好的自动任务：请求 + 计划元数据。"
+      },
+      "QuotaSnapshot": {
+        "properties": {
+          "date_key": {
+            "type": "string",
+            "title": "Date Key",
+            "description": "本机日期 YYYY-MM-DD"
+          },
+          "campaign_target": {
+            "type": "integer",
+            "title": "Campaign Target",
+            "default": 8
+          },
+          "campaign_completed": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Campaign Completed"
+          },
+          "normal_fight_completed": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Normal Fight Completed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date_key"
+        ],
+        "title": "QuotaSnapshot",
+        "description": "每日额度 (按本机日期)。"
       },
       "RepairShipRequest": {
         "properties": {
@@ -2342,6 +3668,18 @@
             "title": "Result",
             "description": "任务专用结果"
           },
+          "flag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flag",
+            "description": "战斗结束标志 (ConditionFlag 的值)，如战役次数用尽为 'out of times'"
+          },
           "error": {
             "anyOf": [
               {
@@ -2388,6 +3726,473 @@
         "maxItems": 2,
         "minItems": 2
       },
+      "SchedulerAddTaskRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name",
+            "description": "队列中显示的任务名"
+          },
+          "request": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NormalFightRequest"
+              },
+              {
+                "$ref": "#/components/schemas/EventFightRequest"
+              },
+              {
+                "$ref": "#/components/schemas/CampaignRequest"
+              },
+              {
+                "$ref": "#/components/schemas/ExerciseRequest"
+              },
+              {
+                "$ref": "#/components/schemas/DecisiveRequest"
+              }
+            ],
+            "title": "Request",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "campaign": "#/components/schemas/CampaignRequest",
+                "decisive": "#/components/schemas/DecisiveRequest",
+                "event_fight": "#/components/schemas/EventFightRequest",
+                "exercise": "#/components/schemas/ExerciseRequest",
+                "normal_fight": "#/components/schemas/NormalFightRequest"
+              }
+            }
+          },
+          "priority": {
+            "$ref": "#/components/schemas/TaskPriority",
+            "description": "0=远征, 10=用户任务, 20=日常",
+            "default": 10
+          },
+          "times": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Times",
+            "description": "逻辑次数 (与 request.times 取较大者)",
+            "default": 1
+          },
+          "unlimited": {
+            "type": "boolean",
+            "title": "Unlimited",
+            "description": "无限次",
+            "default": false
+          },
+          "stop_condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StopCondition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "force_retry": {
+            "type": "boolean",
+            "title": "Force Retry",
+            "default": false
+          },
+          "allow_polling": {
+            "type": "boolean",
+            "title": "Allow Polling",
+            "description": "与同优先级任务轮流执行",
+            "default": false
+          },
+          "endpoint_nodes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endpoint Nodes"
+          },
+          "endpoint_result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BattleResultGrade"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sort_key": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort Key"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "request"
+        ],
+        "title": "SchedulerAddTaskRequest",
+        "description": "加入一个逻辑任务。常规 / 活动 / 战役请求会被拆成每轮 ``times=1``。"
+      },
+      "SchedulerAddTaskResponse": {
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "title": "Task Id"
+          },
+          "logical_id": {
+            "type": "string",
+            "title": "Logical Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task_id",
+          "logical_id"
+        ],
+        "title": "SchedulerAddTaskResponse"
+      },
+      "SchedulerClearResponse": {
+        "properties": {
+          "canceled_logical_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Canceled Logical Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "canceled_logical_ids"
+        ],
+        "title": "SchedulerClearResponse"
+      },
+      "SchedulerMoveTaskRequest": {
+        "properties": {
+          "from_index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "From Index"
+          },
+          "to_index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "To Index"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "from_index",
+          "to_index"
+        ],
+        "title": "SchedulerMoveTaskRequest"
+      },
+      "SchedulerRemoveTaskResponse": {
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "title": "Task Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task_id"
+        ],
+        "title": "SchedulerRemoveTaskResponse"
+      },
+      "SchedulerSnapshot": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/SchedulerStatus"
+          },
+          "system_active": {
+            "type": "boolean",
+            "title": "System Active"
+          },
+          "paused": {
+            "type": "boolean",
+            "title": "Paused",
+            "description": "手动停止后保持暂停，直到显式 start"
+          },
+          "current_task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SchedulerTaskView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskProgressView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "queue": {
+            "items": {
+              "$ref": "#/components/schemas/SchedulerTaskView"
+            },
+            "type": "array",
+            "title": "Queue"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingTaskView"
+            },
+            "type": "array",
+            "title": "Waiting"
+          },
+          "completely_idle": {
+            "type": "boolean",
+            "title": "Completely Idle"
+          },
+          "expedition_remaining_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expedition Remaining Seconds"
+          },
+          "quotas": {
+            "$ref": "#/components/schemas/QuotaSnapshot"
+          },
+          "cron": {
+            "$ref": "#/components/schemas/CronStateView"
+          },
+          "drop_counters": {
+            "$ref": "#/components/schemas/DropCountersView"
+          },
+          "automation": {
+            "$ref": "#/components/schemas/AutomationConfig"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "system_active",
+          "paused",
+          "completely_idle",
+          "quotas",
+          "cron",
+          "drop_counters",
+          "automation"
+        ],
+        "title": "SchedulerSnapshot",
+        "description": "调度器完整快照。"
+      },
+      "SchedulerStatus": {
+        "type": "string",
+        "enum": [
+          "idle",
+          "running",
+          "stopping",
+          "not_connected"
+        ],
+        "title": "SchedulerStatus",
+        "description": "调度器状态。"
+      },
+      "SchedulerTaskType": {
+        "type": "string",
+        "enum": [
+          "normal_fight",
+          "event_fight",
+          "campaign",
+          "exercise",
+          "decisive",
+          "expedition"
+        ]
+      },
+      "SchedulerTaskView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "物理任务 ID，每一轮不同"
+          },
+          "logical_id": {
+            "type": "string",
+            "title": "Logical Id",
+            "description": "逻辑任务 ID，后续轮次保持不变"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "$ref": "#/components/schemas/SchedulerTaskType"
+          },
+          "priority": {
+            "type": "integer",
+            "title": "Priority"
+          },
+          "request": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Request",
+            "description": "单轮请求，形状同 TaskRequest (times=1)"
+          },
+          "remaining_times": {
+            "type": "integer",
+            "title": "Remaining Times"
+          },
+          "total_times": {
+            "type": "integer",
+            "title": "Total Times"
+          },
+          "unlimited": {
+            "type": "boolean",
+            "title": "Unlimited"
+          },
+          "retry_count": {
+            "type": "integer",
+            "title": "Retry Count"
+          },
+          "max_retries": {
+            "type": "integer",
+            "title": "Max Retries"
+          },
+          "force_retry": {
+            "type": "boolean",
+            "title": "Force Retry"
+          },
+          "allow_polling": {
+            "type": "boolean",
+            "title": "Allow Polling"
+          },
+          "stop_condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StopCondition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endpoint_nodes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endpoint Nodes"
+          },
+          "endpoint_result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BattleResultGrade"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "backend_task_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backend Task Id"
+          },
+          "sort_key": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "logical_id",
+          "name",
+          "type",
+          "priority",
+          "request",
+          "remaining_times",
+          "total_times",
+          "unlimited",
+          "retry_count",
+          "max_retries",
+          "force_retry",
+          "allow_polling"
+        ],
+        "title": "SchedulerTaskView",
+        "description": "一个物理任务 (一轮) 的只读视图。"
+      },
+      "StopCondition": {
+        "properties": {
+          "loot_count_ge": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loot Count Ge",
+            "description": "今日战利品数 >= 该值时停止"
+          },
+          "ship_count_ge": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ship Count Ge",
+            "description": "今日舰船数 >= 该值时停止"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "StopCondition",
+        "description": "停止条件。阈值只有为 ``>= 0`` 的整数时才启用，``-1`` 或空表示关闭。"
+      },
       "SystemStartRequest": {
         "properties": {
           "config_path": {
@@ -2405,6 +4210,16 @@
         "type": "object",
         "title": "SystemStartRequest",
         "description": "系统启动请求。"
+      },
+      "TaskPriority": {
+        "type": "integer",
+        "enum": [
+          0,
+          10,
+          20
+        ],
+        "title": "TaskPriority",
+        "description": "优先级：数值越小越先执行。"
       },
       "TaskProgress": {
         "properties": {
@@ -2436,6 +4251,34 @@
         "type": "object",
         "title": "TaskProgress",
         "description": "任务进度。"
+      },
+      "TaskProgressView": {
+        "properties": {
+          "current": {
+            "type": "integer",
+            "title": "Current",
+            "default": 0
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          },
+          "node": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node"
+          }
+        },
+        "type": "object",
+        "title": "TaskProgressView",
+        "description": "当前任务进度。"
       },
       "TaskResult": {
         "properties": {
@@ -2573,6 +4416,414 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WaitingReason": {
+        "type": "string",
+        "enum": [
+          "gap",
+          "retry"
+        ],
+        "title": "WaitingReason",
+        "description": "等待中的任务为何等待。"
+      },
+      "WaitingTaskView": {
+        "properties": {
+          "task": {
+            "$ref": "#/components/schemas/SchedulerTaskView"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/WaitingReason"
+          },
+          "ready_at": {
+            "type": "number",
+            "title": "Ready At",
+            "description": "Unix 时间戳 (秒)，到点后重新入队"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task",
+          "reason",
+          "ready_at"
+        ],
+        "title": "WaitingTaskView",
+        "description": "轮次间隔或失败重试中的任务。"
+      },
+      "CancelReason": {
+        "description": "逻辑任务被取消的原因。",
+        "enum": [
+          "removed",
+          "queue_cleared",
+          "system_stopped"
+        ],
+        "title": "CancelReason",
+        "type": "string"
+      },
+      "CompletionReason": {
+        "description": "逻辑任务结束的原因。",
+        "enum": [
+          "completed",
+          "failed",
+          "terminal",
+          "stop_condition"
+        ],
+        "title": "CompletionReason",
+        "type": "string"
+      },
+      "ExpeditionTimerTickEvent": {
+        "properties": {
+          "type": {
+            "const": "expedition_timer_tick",
+            "default": "expedition_timer_tick",
+            "title": "Type",
+            "type": "string"
+          },
+          "remaining_seconds": {
+            "title": "Remaining Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "remaining_seconds"
+        ],
+        "title": "ExpeditionTimerTickEvent",
+        "type": "object"
+      },
+      "LogEvent": {
+        "properties": {
+          "type": {
+            "const": "log",
+            "default": "log",
+            "title": "Type",
+            "type": "string"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "string"
+          },
+          "channel": {
+            "default": "",
+            "title": "Channel",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timestamp",
+          "level",
+          "message"
+        ],
+        "title": "LogEvent",
+        "type": "object"
+      },
+      "LogicalTaskCanceledEvent": {
+        "properties": {
+          "type": {
+            "const": "logical_task_canceled",
+            "default": "logical_task_canceled",
+            "title": "Type",
+            "type": "string"
+          },
+          "logical_id": {
+            "title": "Logical Id",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/CancelReason"
+          }
+        },
+        "required": [
+          "logical_id",
+          "reason"
+        ],
+        "title": "LogicalTaskCanceledEvent",
+        "type": "object"
+      },
+      "LogicalTaskCompletedEvent": {
+        "description": "逻辑任务结束 (没有后续轮次)。",
+        "properties": {
+          "type": {
+            "const": "logical_task_completed",
+            "default": "logical_task_completed",
+            "title": "Type",
+            "type": "string"
+          },
+          "logical_id": {
+            "title": "Logical Id",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error"
+          },
+          "counted_round": {
+            "default": false,
+            "title": "Counted Round",
+            "type": "boolean"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/CompletionReason"
+          }
+        },
+        "required": [
+          "logical_id",
+          "success",
+          "reason"
+        ],
+        "title": "LogicalTaskCompletedEvent",
+        "type": "object"
+      },
+      "ProgressUpdateEvent": {
+        "properties": {
+          "type": {
+            "const": "progress_update",
+            "default": "progress_update",
+            "title": "Type",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/TaskProgressView"
+          }
+        },
+        "required": [
+          "task_id",
+          "progress"
+        ],
+        "title": "ProgressUpdateEvent",
+        "type": "object"
+      },
+      "QueueChangeEvent": {
+        "properties": {
+          "type": {
+            "const": "queue_change",
+            "default": "queue_change",
+            "title": "Type",
+            "type": "string"
+          },
+          "queue": {
+            "items": {
+              "$ref": "#/components/schemas/SchedulerTaskView"
+            },
+            "title": "Queue",
+            "type": "array"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingTaskView"
+            },
+            "title": "Waiting",
+            "type": "array"
+          },
+          "current_task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SchedulerTaskView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "queue",
+          "waiting"
+        ],
+        "title": "QueueChangeEvent",
+        "type": "object"
+      },
+      "QuotaChangeEvent": {
+        "description": "每日额度、Cron 状态或掉落计数变化。",
+        "properties": {
+          "type": {
+            "const": "quota_change",
+            "default": "quota_change",
+            "title": "Type",
+            "type": "string"
+          },
+          "quotas": {
+            "$ref": "#/components/schemas/QuotaSnapshot"
+          },
+          "cron": {
+            "$ref": "#/components/schemas/CronStateView"
+          },
+          "drop_counters": {
+            "$ref": "#/components/schemas/DropCountersView"
+          }
+        },
+        "required": [
+          "quotas",
+          "cron",
+          "drop_counters"
+        ],
+        "title": "QuotaChangeEvent",
+        "type": "object"
+      },
+      "SnapshotEvent": {
+        "description": "连接 ``/ws/events`` 后首先推送的完整快照。",
+        "properties": {
+          "type": {
+            "const": "snapshot",
+            "default": "snapshot",
+            "title": "Type",
+            "type": "string"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/SchedulerSnapshot"
+          }
+        },
+        "required": [
+          "snapshot"
+        ],
+        "title": "SnapshotEvent",
+        "type": "object"
+      },
+      "StatusChangeEvent": {
+        "properties": {
+          "type": {
+            "const": "status_change",
+            "default": "status_change",
+            "title": "Type",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SchedulerStatus"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status",
+          "paused"
+        ],
+        "title": "StatusChangeEvent",
+        "type": "object"
+      },
+      "TaskCompletedEvent": {
+        "description": "一轮任务结束。",
+        "properties": {
+          "type": {
+            "const": "task_completed",
+            "default": "task_completed",
+            "title": "Type",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Result"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error"
+          }
+        },
+        "required": [
+          "task_id",
+          "success"
+        ],
+        "title": "TaskCompletedEvent",
+        "type": "object"
+      },
+      "SchedulerEvent": {
+        "discriminator": {
+          "mapping": {
+            "expedition_timer_tick": "#/components/schemas/ExpeditionTimerTickEvent",
+            "log": "#/components/schemas/LogEvent",
+            "logical_task_canceled": "#/components/schemas/LogicalTaskCanceledEvent",
+            "logical_task_completed": "#/components/schemas/LogicalTaskCompletedEvent",
+            "progress_update": "#/components/schemas/ProgressUpdateEvent",
+            "queue_change": "#/components/schemas/QueueChangeEvent",
+            "quota_change": "#/components/schemas/QuotaChangeEvent",
+            "snapshot": "#/components/schemas/SnapshotEvent",
+            "status_change": "#/components/schemas/StatusChangeEvent",
+            "task_completed": "#/components/schemas/TaskCompletedEvent"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SnapshotEvent"
+          },
+          {
+            "$ref": "#/components/schemas/StatusChangeEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ProgressUpdateEvent"
+          },
+          {
+            "$ref": "#/components/schemas/TaskCompletedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/LogicalTaskCompletedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/LogicalTaskCanceledEvent"
+          },
+          {
+            "$ref": "#/components/schemas/QueueChangeEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ExpeditionTimerTickEvent"
+          },
+          {
+            "$ref": "#/components/schemas/QuotaChangeEvent"
+          },
+          {
+            "$ref": "#/components/schemas/LogEvent"
+          }
+        ],
+        "description": "WebSocket /ws/events 推送的调度事件"
       }
     }
   }

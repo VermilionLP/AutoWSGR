@@ -31,12 +31,20 @@ class SystemStartRequest(BaseModel):
     config_path: str | None = None
 
 
+def _activate_scheduler(config_path: str | None) -> None:
+    """系统就绪后激活后端调度器 (调度状态文件放在配置文件所在目录)。"""
+    from autowsgr.server.routes.scheduler import schedule_activation
+
+    schedule_activation(config_path or 'usersettings.yaml')
+
+
 @router.post('/start', response_model=ApiResponse)
 @exclusive_device_operation('api:system-start')
 async def system_start(request: SystemStartRequest) -> ApiResponse:
     """启动系统 (连接模拟器、启动游戏)。"""
     async with _main.lifecycle_lock:
         if _main._ctx is not None:
+            _activate_scheduler(request.config_path)
             return ApiResponse(success=True, message='系统已启动')
 
         try:
@@ -46,6 +54,7 @@ async def system_start(request: SystemStartRequest) -> ApiResponse:
             _log.info('[System] 正在启动, 配置: {}', config_path)
             _main._ctx = await asyncio.to_thread(launch, config_path=config_path)
             _log.info('[System] 启动成功')
+            _activate_scheduler(config_path)
 
             return ApiResponse(success=True, message='系统启动成功')
 
@@ -61,6 +70,9 @@ async def system_stop() -> ApiResponse:
         if _main._ctx is None:
             return ApiResponse(success=True, message='系统未运行')
 
+        from autowsgr.server.routes.scheduler import deactivate_scheduler
+
+        deactivate_scheduler()
         if task_manager.is_running:
             task_manager.stop_task()
 
