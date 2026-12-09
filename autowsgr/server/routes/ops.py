@@ -5,11 +5,12 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel
 
 from autowsgr.infra.logger import get_logger
 from autowsgr.server.device_lease import exclusive_device_operation
+from autowsgr.server.errors import api_error, error_fields
 from autowsgr.server.intensify_preview_dependencies import (
     IntensifyPreviewConfigurationError,
     get_intensify_preview_service,
@@ -63,9 +64,9 @@ async def intensify_snapshot_session() -> ApiResponse[IntensifySnapshotSessionRe
         targets = serialize_intensify_target_inventory(session.target_snapshot)
         materials = serialize_intensify_material_inventory(session.material_snapshot)
     except (IntensifyPreviewConfigurationError, IntensifySnapshotScanError) as error:
-        raise HTTPException(status_code=503, detail=str(error)) from error
+        raise api_error(503, error) from error
     except (RuntimeError, ValueError) as error:
-        raise HTTPException(status_code=503, detail=str(error)) from error
+        raise api_error(503, error) from error
     return ApiResponse(
         success=True,
         data={
@@ -120,11 +121,11 @@ async def intensify_snapshot_preview(
         service = get_intensify_preview_service()
         payload = await asyncio.to_thread(service.preview, command)
     except IntensifyPreviewSessionUnavailableError as error:
-        raise HTTPException(status_code=404, detail=str(error)) from error
+        raise api_error(404, error) from error
     except IntensifyPreviewSelectionError as error:
-        raise HTTPException(status_code=409, detail=str(error)) from error
+        raise api_error(409, error) from error
     except (IntensifyPreviewConfigurationError, IntensifyPreviewDataError) as error:
-        raise HTTPException(status_code=503, detail=str(error)) from error
+        raise api_error(503, error) from error
     return ApiResponse(
         success=True,
         data=payload,
@@ -197,7 +198,7 @@ async def intensify_action(request: AutoIntensifyRequest | None = None) -> ApiRe
         )
     except Exception as e:
         _log.opt(exception=True).warning('[API] 自动强化失败: {}', e)
-        return ApiResponse(success=False, error=str(e))
+        return ApiResponse(**error_fields(e))
 
 
 # ── 远征收取 ──
@@ -210,7 +211,7 @@ async def expedition_check() -> ApiResponse:
     try:
         ctx = get_context()
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e)) from e
+        raise api_error(503, e) from e
 
     from autowsgr.ops.expedition import collect_expedition
 
@@ -223,7 +224,7 @@ async def expedition_check() -> ApiResponse:
         )
     except Exception as e:
         _log.opt(exception=True).warning('[API] 远征检查失败: {}', e)
-        return ApiResponse(success=False, error=str(e))
+        return ApiResponse(**error_fields(e))
 
 
 class ExpeditionAutoCheckRequest(BaseModel):
@@ -243,7 +244,7 @@ async def expedition_auto_check(request: ExpeditionAutoCheckRequest) -> ApiRespo
     try:
         ctx = get_context()
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e)) from e
+        raise api_error(503, e) from e
 
     from autowsgr.ops.expedition import collect_expedition
     from autowsgr.ops.repair import repair_in_bath
@@ -306,7 +307,7 @@ async def build_collect() -> ApiResponse:
     try:
         ctx = get_context()
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e)) from e
+        raise api_error(503, e) from e
 
     from autowsgr.ops import collect_built_ships
 
@@ -315,7 +316,7 @@ async def build_collect() -> ApiResponse:
         return ApiResponse(success=True, data={'collected': count}, message=f'收取了 {count} 艘')
     except Exception as e:
         _log.opt(exception=True).warning('[API] 收取建造失败: {}', e)
-        return ApiResponse(success=False, error=str(e))
+        return ApiResponse(**error_fields(e))
 
 
 @router.post('/api/build/start', response_model=ApiResponse)
@@ -325,7 +326,7 @@ async def build_start(request: BuildStartRequest) -> ApiResponse:
     try:
         ctx = get_context()
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e)) from e
+        raise api_error(503, e) from e
 
     from autowsgr.ops import BuildRecipe, build_ship
 
@@ -347,7 +348,7 @@ async def build_start(request: BuildStartRequest) -> ApiResponse:
         return ApiResponse(success=True, message='建造已开始')
     except Exception as e:
         _log.opt(exception=True).warning('[API] 建造失败: {}', e)
-        return ApiResponse(success=False, error=str(e))
+        return ApiResponse(**error_fields(e))
 
 
 # ── 任务奖励 ──
@@ -360,7 +361,7 @@ async def reward_collect() -> ApiResponse:
     try:
         ctx = get_context()
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e)) from e
+        raise api_error(503, e) from e
 
     from autowsgr.ops import collect_rewards
 
@@ -369,7 +370,7 @@ async def reward_collect() -> ApiResponse:
         return ApiResponse(success=True, data={'collected': collected}, message='奖励收取完成')
     except Exception as e:
         _log.opt(exception=True).warning('[API] 收取奖励失败: {}', e)
-        return ApiResponse(success=False, error=str(e))
+        return ApiResponse(**error_fields(e))
 
 
 # ── 食堂烹饪 ──
@@ -389,7 +390,7 @@ async def cook_action(request: CookRequest) -> ApiResponse:
     try:
         ctx = get_context()
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e)) from e
+        raise api_error(503, e) from e
 
     from autowsgr.ops import cook
 
@@ -400,7 +401,7 @@ async def cook_action(request: CookRequest) -> ApiResponse:
         return ApiResponse(success=True, data={'cooked': result}, message='烹饪完成')
     except Exception as e:
         _log.opt(exception=True).warning('[API] 烹饪失败: {}', e)
-        return ApiResponse(success=False, error=str(e))
+        return ApiResponse(**error_fields(e))
 
 
 # ── 浴室修理 ──
@@ -413,7 +414,7 @@ async def repair_bath() -> ApiResponse:
     try:
         ctx = get_context()
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e)) from e
+        raise api_error(503, e) from e
 
     from autowsgr.ops import repair_in_bath
 
@@ -422,7 +423,7 @@ async def repair_bath() -> ApiResponse:
         return ApiResponse(success=True, message='浴室修理完成')
     except Exception as e:
         _log.opt(exception=True).warning('[API] 浴室修理失败: {}', e)
-        return ApiResponse(success=False, error=str(e))
+        return ApiResponse(**error_fields(e))
 
 
 class RepairShipRequest(BaseModel):
@@ -442,7 +443,7 @@ async def repair_ship(request: RepairShipRequest) -> ApiResponse:
     try:
         ctx = get_context()
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e)) from e
+        raise api_error(503, e) from e
 
     from autowsgr.ops.repair import repair_ship_by_name
 
@@ -460,7 +461,7 @@ async def repair_ship(request: RepairShipRequest) -> ApiResponse:
         )
     except Exception as e:
         _log.opt(exception=True).warning('[API] 泡澡修理失败: {}', e)
-        return ApiResponse(success=False, error=str(e))
+        return ApiResponse(**error_fields(e))
 
 
 # ── 解装 / 解体 ──
@@ -480,7 +481,7 @@ async def destroy_action(request: DestroyRequest) -> ApiResponse:
     try:
         ctx = get_context()
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e)) from e
+        raise api_error(503, e) from e
 
     from autowsgr.ops import destroy_ships
     from autowsgr.types import ShipType
@@ -499,4 +500,4 @@ async def destroy_action(request: DestroyRequest) -> ApiResponse:
         return ApiResponse(success=True, message='解装完成')
     except Exception as e:
         _log.opt(exception=True).warning('[API] 解装失败: {}', e)
-        return ApiResponse(success=False, error=str(e))
+        return ApiResponse(**error_fields(e))

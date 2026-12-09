@@ -24,10 +24,12 @@ import json
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from autowsgr.infra.logger import get_logger
+from autowsgr.server.errors import ApiHTTPException, api_error_body
 from autowsgr.server.task_manager import task_manager
 from autowsgr.server.ws_manager import ws_manager
 
@@ -111,6 +113,12 @@ from autowsgr.server.routes.scheduler import router as scheduler_router  # noqa:
 from autowsgr.server.routes.scheduler import ws_router as scheduler_ws_router  # noqa: E402
 from autowsgr.server.routes.system import router as system_router  # noqa: E402
 from autowsgr.server.routes.task import router as task_router  # noqa: E402
+
+
+@app.exception_handler(ApiHTTPException)
+async def _api_http_exception_handler(_request: Request, exc: ApiHTTPException) -> JSONResponse:
+    """带错误码的 HTTP 错误：状态码与 ``detail`` 不变，附加 ``code`` / ``hint``。"""
+    return JSONResponse(status_code=exc.status_code, content=api_error_body(exc))
 
 
 app.include_router(system_router)

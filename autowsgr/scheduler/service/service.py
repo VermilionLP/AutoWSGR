@@ -8,6 +8,7 @@ import math
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
+from autowsgr.infra.error_codes import classify_text
 from autowsgr.infra.logger import get_logger
 from autowsgr.scheduler.service.automation import AutomationCoordinator
 from autowsgr.scheduler.service.clock import AsyncioClock, date_key
@@ -51,6 +52,13 @@ _log = get_logger('scheduler.service')
 
 SCHEDULER_LOG_CHANNEL = 'scheduler.service'
 EVENT_QUEUE_SIZE = 2000
+
+
+def _error_code(success: bool, error: str | None) -> str | None:
+    """失败事件附带错误码，GUI 据此展示中文提示和操作按钮。"""
+    if success or not error:
+        return None
+    return classify_text(error).value
 
 
 class EventHub:
@@ -119,7 +127,13 @@ class _EventPublisher(SchedulerListener):
         error: str | None,
     ) -> None:
         self._hub.publish(
-            TaskCompletedEvent(task_id=task.id, success=success, result=result, error=error)
+            TaskCompletedEvent(
+                task_id=task.id,
+                success=success,
+                result=result,
+                error=error,
+                error_code=_error_code(success, error),
+            )
         )
 
     def on_logical_task_completed(
@@ -135,6 +149,7 @@ class _EventPublisher(SchedulerListener):
                 logical_id=task.logical_id,
                 success=success,
                 error=error,
+                error_code=_error_code(success, error),
                 counted_round=counted_round,
                 reason=reason,
             )

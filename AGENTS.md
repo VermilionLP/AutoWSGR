@@ -55,6 +55,15 @@ pytest
 - 修改 `autowsgr/data/map/` 后，在 `gui/` 运行 `npm run sync:maps` 并提交
   `gui/resource/maps/` 的变化；CI 以 `npm run check:maps` 检查。
 
+## 错误码
+
+- 接口失败时返回 `ApiResponse(**error_fields(exc))`，或 `raise api_error(status, exc) from exc`
+  (`autowsgr/server/errors.py`)；不要直接返回 `str(e)`。响应在原有 `error` / `detail` 之外附带
+  `code` / `hint`，状态码不变。
+- 错误分类在 `autowsgr/infra/error_codes.py`：先按异常类型，再按底层报错文本。新增常见故障时
+  补充分类规则、`_MESSAGES` 中文说明和 `testing/server/test_error_codes.py` 用例；GUI 侧在
+  `gui/src/shared/errorHints.ts` 补充对应的提示与操作。
+
 ## 约定式提交（Conventional Commits）
 
 提交信息格式：

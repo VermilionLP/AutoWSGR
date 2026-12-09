@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import asyncio
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 
 from autowsgr.infra.logger import get_logger
 from autowsgr.server.device_lease import exclusive_device_operation
+from autowsgr.server.errors import api_error, error_fields
 from autowsgr.server.schemas import ApiResponse
 from autowsgr.server.serializers import (
     serialize_build_queue,
@@ -34,7 +35,7 @@ async def game_acquisition() -> ApiResponse:
     try:
         ctx = get_context()
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e)) from e
+        raise api_error(503, e) from e
 
     from autowsgr.ops.navigate import goto_page
     from autowsgr.ui.map.page import MapPage
@@ -55,7 +56,7 @@ async def game_acquisition() -> ApiResponse:
         return ApiResponse(success=True, data=data, message='获取数量识别完成')
     except Exception as e:
         _log.opt(exception=True).warning('[API] 获取数量识别失败: {}', e)
-        return ApiResponse(success=False, error=str(e))
+        return ApiResponse(**error_fields(e))
 
 
 @router.get('/api/game/context', response_model=ApiResponse)
@@ -68,7 +69,7 @@ async def game_context_info() -> ApiResponse:
     try:
         ctx = get_context()
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e)) from e
+        raise api_error(503, e) from e
 
     return ApiResponse(
         success=True,
@@ -91,7 +92,7 @@ async def expedition_status() -> ApiResponse:
     try:
         ctx = get_context()
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e)) from e
+        raise api_error(503, e) from e
 
     return ApiResponse(
         success=True,
@@ -105,7 +106,7 @@ async def build_status() -> ApiResponse:
     try:
         ctx = get_context()
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e)) from e
+        raise api_error(503, e) from e
 
     return ApiResponse(
         success=True,

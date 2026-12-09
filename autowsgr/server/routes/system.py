@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel
 
 from autowsgr.infra.logger import get_logger
@@ -13,6 +13,7 @@ from autowsgr.server.device_lease import (
     device_operation_lease,
     exclusive_device_operation,
 )
+from autowsgr.server.errors import api_error, error_fields
 from autowsgr.server.schemas import ApiResponse
 from autowsgr.server.task_manager import task_manager
 
@@ -60,7 +61,7 @@ async def system_start(request: SystemStartRequest) -> ApiResponse:
 
         except Exception as e:
             _log.error('[System] 启动失败: {}', e)
-            return ApiResponse(success=False, error=str(e))
+            return ApiResponse(**error_fields(e))
 
 
 @router.post('/stop', response_model=ApiResponse)
@@ -90,7 +91,7 @@ async def system_stop() -> ApiResponse:
         try:
             lease_token = device_operation_lease.acquire('api:system-stop')
         except DeviceOperationBusyError as error:
-            raise HTTPException(status_code=409, detail=str(error)) from error
+            raise api_error(409, error) from error
         try:
             _main._ctx = None
             _log.info('[System] 系统已停止')
@@ -133,4 +134,4 @@ async def emulator_devices() -> ApiResponse:
         )
     except Exception as e:
         _log.warning('[System] ADB 设备查询失败: {}', e)
-        return ApiResponse(success=False, error=str(e))
+        return ApiResponse(**error_fields(e))

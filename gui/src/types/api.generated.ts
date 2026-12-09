@@ -705,6 +705,16 @@ export interface components {
              * @description 错误信息
              */
             error?: string | null;
+            /**
+             * Code
+             * @description 错误码 (见 autowsgr.server.errors.ErrorCode)，仅失败时提供
+             */
+            code?: string | null;
+            /**
+             * Hint
+             * @description 面向用户的下一步建议，仅失败时提供
+             */
+            hint?: string | null;
         };
         /** ApiResponse[AutomationConfig] */
         ApiResponse_AutomationConfig_: {
@@ -725,6 +735,16 @@ export interface components {
              * @description 错误信息
              */
             error?: string | null;
+            /**
+             * Code
+             * @description 错误码 (见 autowsgr.server.errors.ErrorCode)，仅失败时提供
+             */
+            code?: string | null;
+            /**
+             * Hint
+             * @description 面向用户的下一步建议，仅失败时提供
+             */
+            hint?: string | null;
         };
         /** ApiResponse[IntensifySnapshotPreviewResponse] */
         ApiResponse_IntensifySnapshotPreviewResponse_: {
@@ -745,6 +765,16 @@ export interface components {
              * @description 错误信息
              */
             error?: string | null;
+            /**
+             * Code
+             * @description 错误码 (见 autowsgr.server.errors.ErrorCode)，仅失败时提供
+             */
+            code?: string | null;
+            /**
+             * Hint
+             * @description 面向用户的下一步建议，仅失败时提供
+             */
+            hint?: string | null;
         };
         /** ApiResponse[IntensifySnapshotSessionResponse] */
         ApiResponse_IntensifySnapshotSessionResponse_: {
@@ -765,6 +795,16 @@ export interface components {
              * @description 错误信息
              */
             error?: string | null;
+            /**
+             * Code
+             * @description 错误码 (见 autowsgr.server.errors.ErrorCode)，仅失败时提供
+             */
+            code?: string | null;
+            /**
+             * Hint
+             * @description 面向用户的下一步建议，仅失败时提供
+             */
+            hint?: string | null;
         };
         /** ApiResponse[SchedulerAddTaskResponse] */
         ApiResponse_SchedulerAddTaskResponse_: {
@@ -785,6 +825,16 @@ export interface components {
              * @description 错误信息
              */
             error?: string | null;
+            /**
+             * Code
+             * @description 错误码 (见 autowsgr.server.errors.ErrorCode)，仅失败时提供
+             */
+            code?: string | null;
+            /**
+             * Hint
+             * @description 面向用户的下一步建议，仅失败时提供
+             */
+            hint?: string | null;
         };
         /** ApiResponse[SchedulerClearResponse] */
         ApiResponse_SchedulerClearResponse_: {
@@ -805,6 +855,16 @@ export interface components {
              * @description 错误信息
              */
             error?: string | null;
+            /**
+             * Code
+             * @description 错误码 (见 autowsgr.server.errors.ErrorCode)，仅失败时提供
+             */
+            code?: string | null;
+            /**
+             * Hint
+             * @description 面向用户的下一步建议，仅失败时提供
+             */
+            hint?: string | null;
         };
         /** ApiResponse[SchedulerRemoveTaskResponse] */
         ApiResponse_SchedulerRemoveTaskResponse_: {
@@ -825,6 +885,16 @@ export interface components {
              * @description 错误信息
              */
             error?: string | null;
+            /**
+             * Code
+             * @description 错误码 (见 autowsgr.server.errors.ErrorCode)，仅失败时提供
+             */
+            code?: string | null;
+            /**
+             * Hint
+             * @description 面向用户的下一步建议，仅失败时提供
+             */
+            hint?: string | null;
         };
         /** ApiResponse[SchedulerSnapshot] */
         ApiResponse_SchedulerSnapshot_: {
@@ -845,6 +915,16 @@ export interface components {
              * @description 错误信息
              */
             error?: string | null;
+            /**
+             * Code
+             * @description 错误码 (见 autowsgr.server.errors.ErrorCode)，仅失败时提供
+             */
+            code?: string | null;
+            /**
+             * Hint
+             * @description 面向用户的下一步建议，仅失败时提供
+             */
+            hint?: string | null;
         };
         /** ApiResponse[TaskStatusResponse] */
         ApiResponse_TaskStatusResponse_: {
@@ -865,6 +945,16 @@ export interface components {
              * @description 错误信息
              */
             error?: string | null;
+            /**
+             * Code
+             * @description 错误码 (见 autowsgr.server.errors.ErrorCode)，仅失败时提供
+             */
+            code?: string | null;
+            /**
+             * Hint
+             * @description 面向用户的下一步建议，仅失败时提供
+             */
+            hint?: string | null;
         };
         /**
          * AutoIntensifyRequest
@@ -2352,6 +2442,12 @@ export interface components {
              */
             error?: string | null;
             /**
+             * Error Code
+             * @description 错误码 (autowsgr.infra.error_codes.ErrorCode)，仅失败时提供
+             * @default null
+             */
+            error_code?: string | null;
+            /**
              * Counted Round
              * @default false
              */
@@ -2446,6 +2542,12 @@ export interface components {
              * @default null
              */
             error?: string | null;
+            /**
+             * Error Code
+             * @description 错误码 (autowsgr.infra.error_codes.ErrorCode)，仅失败时提供
+             * @default null
+             */
+            error_code?: string | null;
         };
         /** @description WebSocket /ws/events 推送的调度事件 */
         SchedulerEvent: components["schemas"]["SnapshotEvent"] | components["schemas"]["StatusChangeEvent"] | components["schemas"]["ProgressUpdateEvent"] | components["schemas"]["TaskCompletedEvent"] | components["schemas"]["LogicalTaskCompletedEvent"] | components["schemas"]["LogicalTaskCanceledEvent"] | components["schemas"]["QueueChangeEvent"] | components["schemas"]["ExpeditionTimerTickEvent"] | components["schemas"]["QuotaChangeEvent"] | components["schemas"]["LogEvent"];

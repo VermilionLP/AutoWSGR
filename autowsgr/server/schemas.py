@@ -646,5 +646,10 @@ class ApiResponse[ResponseDataT](BaseModel):
     data: ResponseDataT | None = Field(default=None, description='响应数据')
     message: str | None = Field(default=None, description='消息')
     error: str | None = Field(default=None, description='错误信息')
+    code: str | None = Field(
+        default=None,
+        description='错误码 (见 autowsgr.server.errors.ErrorCode)，仅失败时提供',
+    )
+    hint: str | None = Field(default=None, description='面向用户的下一步建议，仅失败时提供')
 
     model_config = {'extra': 'forbid'}

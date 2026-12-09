@@ -10,6 +10,7 @@ from pydantic import Discriminator
 
 from autowsgr.infra.logger import get_logger
 from autowsgr.server.device_lease import DeviceOperationBusyError
+from autowsgr.server.errors import api_error
 from autowsgr.server.schemas import (
     ApiResponse,
     CampaignRequest,
@@ -51,12 +52,12 @@ async def task_start(request: TaskRequestUnion) -> ApiResponse:  # type: ignore[
     """启动任务 (异步执行，立即返回)。"""
     async with lifecycle_lock:
         if task_manager.is_running:
-            raise HTTPException(status_code=409, detail='已有任务正在运行')
+            raise api_error(409, '已有任务正在运行')
 
         try:
             ctx = get_context()
         except RuntimeError as e:
-            raise HTTPException(status_code=503, detail=str(e)) from e
+            raise api_error(503, e) from e
 
         ctx.stop_event = task_manager.stop_event
 
@@ -74,7 +75,7 @@ async def task_start(request: TaskRequestUnion) -> ApiResponse:  # type: ignore[
             else:
                 raise HTTPException(status_code=400, detail='未知的任务类型')
         except DeviceOperationBusyError as error:
-            raise HTTPException(status_code=409, detail=str(error)) from error
+            raise api_error(409, error) from error
 
 
 @router.post('/stop', response_model=ApiResponse)

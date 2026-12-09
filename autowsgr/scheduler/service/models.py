@@ -268,6 +268,10 @@ class TaskCompletedEvent(BaseModel):
     success: bool
     result: dict[str, Any] | None = None
     error: str | None = None
+    error_code: str | None = Field(
+        default=None,
+        description='错误码 (autowsgr.infra.error_codes.ErrorCode)，仅失败时提供',
+    )
 
 
 class LogicalTaskCompletedEvent(BaseModel):
@@ -277,6 +281,10 @@ class LogicalTaskCompletedEvent(BaseModel):
     logical_id: str
     success: bool
     error: str | None = None
+    error_code: str | None = Field(
+        default=None,
+        description='错误码 (autowsgr.infra.error_codes.ErrorCode)，仅失败时提供',
+    )
     counted_round: bool = False
     reason: CompletionReason
 

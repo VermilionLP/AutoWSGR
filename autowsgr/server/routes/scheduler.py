@@ -29,6 +29,7 @@ from autowsgr.scheduler.service.models import (
 from autowsgr.scheduler.service.queue import SchedulerStopError
 from autowsgr.scheduler.service.service import SchedulerService
 from autowsgr.scheduler.service.store import DATA_DIR_ENV, StateStore, resolve_data_dir
+from autowsgr.server.errors import api_error
 from autowsgr.server.scheduler_gateway import TaskManagerGateway
 from autowsgr.server.schemas import (
     ApiResponse,
@@ -193,7 +194,7 @@ async def scheduler_move_task(request: SchedulerMoveTaskRequest) -> ApiResponse[
 async def scheduler_start() -> ApiResponse[SchedulerSnapshot]:
     """开始 / 恢复消费队列 (解除手动暂停)。"""
     if not scheduler_service.queue.system_active:
-        raise HTTPException(status_code=503, detail='系统未启动，请先调用 POST /api/system/start')
+        raise api_error(503, '系统未启动，请先调用 POST /api/system/start')
     scheduler_service.queue.start_consuming()
     return ApiResponse[SchedulerSnapshot](success=True, data=scheduler_service.snapshot())
 
@@ -204,7 +205,7 @@ async def scheduler_stop() -> ApiResponse[SchedulerSnapshot]:
     try:
         await scheduler_service.queue.stop_running()
     except SchedulerStopError as error:
-        raise HTTPException(status_code=409, detail=str(error)) from error
+        raise api_error(409, error) from error
     return ApiResponse[SchedulerSnapshot](success=True, data=scheduler_service.snapshot())
 
 
