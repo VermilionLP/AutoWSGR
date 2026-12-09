@@ -171,8 +171,8 @@ assert.equal(
 );
 
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-assert.equal(manifest.ships.length, 894);
-assert.equal(manifest.counts.ships, 894);
+assert.equal(manifest.ships.length, 906);
+assert.equal(manifest.counts.ships, 906);
 assert.equal(manifest.counts.missing_assets, 0);
 
 const canonicalShipIds = new Set(manifest.ships.map(ship => ship.id));
@@ -182,17 +182,32 @@ const strengthenCoverageExclusions = new Map([
   [8111, 'special variant: 华盛顿（儿童节）'],
   [8116, 'special variant: 戈本'],
 ]);
+// 2026-10-04 资料库更新（+12 艘）新增的舰船中，这些还没有强化数据：强化数据集来自上游，
+// 不得自行编造。上游补齐后把对应 id 从这里删除，测试会提示哪些已经有了数据。
+const strengthenPendingUpstream = new Map([
+  [656, '布里斯托尔'],
+  [657, '珊瑚海'],
+  [658, '墨尔本'],
+  [659, '维斯比'],
+  [660, 'U-10'],
+  [1078, 'Z24·改'],
+  [1226, '埃塞克斯·改'],
+  [1602, '密西西比·改'],
+]);
 assert.deepEqual(
   [...canonicalShipIds].filter(id => !canonicalStrengthenIds.has(id)).sort((left, right) => left - right),
-  [...strengthenCoverageExclusions.keys()],
+  [...strengthenPendingUpstream.keys(), ...strengthenCoverageExclusions.keys()].sort((left, right) => left - right),
   'strengthen coverage gaps changed; do not invent data for unknown canonical ids',
 );
-const unmappedStrengthenCanonicalIds = new Set([
-  652, // 俄亥俄
-  653, // 科西嘉人
-  654, // S-189
-  655, // 水貂
-]);
+for (const [id, name] of strengthenPendingUpstream) {
+  assert.equal(
+    manifest.ships.find(candidate => candidate.id === id)?.name,
+    name,
+    `pending strengthen id ${id} no longer matches ${name}`,
+  );
+}
+// 强化数据里有、但资料库里没有的舰船；2026-10-04 资料库补上了 652–655，目前为空。
+const unmappedStrengthenCanonicalIds = new Set();
 assert.deepEqual(
   [...canonicalStrengthenIds].filter(id => !canonicalShipIds.has(id)).sort((left, right) => left - right),
   [...unmappedStrengthenCanonicalIds].sort((left, right) => left - right),
