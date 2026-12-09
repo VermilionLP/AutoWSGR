@@ -56,8 +56,16 @@ Get-Content (Join-Path $InstallDir 'python\site-packages\.autowsgr-bundle.json')
 Step "首次启动 GUI（后端端口 $Port）"
 $env:AUTOWSGR_PORT = "$Port"
 Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
+$debugPort = $Port + 1
 $gui = Start-Process -FilePath (Join-Path $InstallDir 'AutoWSGR-GUI.exe') `
-  -ArgumentList "--user-data-dir=$userData" -PassThru
+  -ArgumentList "--user-data-dir=$userData", "--remote-debugging-port=$debugPort" -PassThru
+
+# 首次运行会先弹出设置向导，等用户完成后才启动后端；CI 上无人操作，
+# 这里像用户一样标记“已完成设置”并重新加载页面，随后进入正常启动流程。
+Step '跳过首次设置向导'
+$cdp = Join-Path $PSScriptRoot 'cdp-eval.mjs'
+node $cdp $debugPort "localStorage.setItem('setupComplete', 'true'); setTimeout(() => location.reload(), 100); 'ok'" 120
+if ($LASTEXITCODE -ne 0) { Fail '无法通过调试端口跳过设置向导' }
 
 $deadline = (Get-Date).AddSeconds($StartupTimeoutSeconds)
 $health = $null
