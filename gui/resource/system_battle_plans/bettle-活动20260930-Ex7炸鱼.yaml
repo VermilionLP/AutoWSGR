@@ -1,0 +1,28 @@
+# 20260930 最强之舟 Ex-7(H-1) A/B 炸鱼 (敌方4SS)
+# 配队模式: 4反潜护航 + 2纯老板位 (默认包含埃姆登)
+# 埃姆登定位: 埃姆登本身为轻巡(CL)，直接装备声纳投弹器作为4反潜之一反潜，不占老板位！
+# 护航要求: 埃姆登 + 任意3艘反潜船(CVL/CL/DD，配声纳投弹器)确保一轮击杀4SS
+# 老板位置: 空出2个纯老板位，可任意带BB/BC/CV/CA/SS等完全无法反潜的待练舰船
+# 带路条件: 旗舰DD走B，非DD旗舰则由埃姆登(CL)满足CL>=1必定走A；单横阵单战后撤退
+chapter: H
+map: 1
+event: '20260930'
+selected_nodes: ['0', A, B]
+fight_condition: 1
+repair_mode: 1
+node_defaults: {formation: 5, night: false, proceed: false}
+node_args:
+  A:
+    formation: 5
+    night: false
+    proceed: false
+    enemy_rules:
+      - [SS >= 1, 5]
+  B:
+    formation: 5
+    night: false
+    proceed: false
+    enemy_rules:
+      - [SS >= 1, 5]
+times: 99
+result: S

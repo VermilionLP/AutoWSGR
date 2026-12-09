@@ -1,0 +1,61 @@
+# ═══ WSGR GUI (Electron 前端) ═══
+
+# 依赖
+node_modules/
+
+# 构建输出
+dist/
+
+# 环境 & 编辑器
+.env/
+.venv/
+.vscode/
+.idea/
+
+# 日志
+logs/
+log/
+*.log
+/ocr-log-report/
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 用户配置 (本地)
+usersettings.yaml
+gui_settings.json
+task_groups.json
+!scripts/tests/fixtures/**/task_groups.json
+templates.json
+.env_ready
+plans/
+
+# 测试包
+test_pkg/
+
+# 打包输出
+release/
+
+# 安装临时文件
+_setup_tmp/
+.tmp/
+.tmp_*
+node/
+/python/
+redist/
+adb/
+
+# 缓存
+.cache/
+.dbg/
+__pycache__/
+*.py[cod]
+/debug-backend-pipe-epipe.md
+
+# Kilo 工作区
+.kilo/
+
+# 测试用地图
+resource/maps/99-1.json
+plans/99-1.yaml.

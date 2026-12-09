@@ -1,0 +1,126 @@
+[
+  {
+    "id": "builtin_farm_loot",
+    "name": "刷胖次",
+    "type": "normal_fight",
+    "builtin": true,
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "description": "自动刷取战利品（胖次），可选择不同地图方案",
+    "planPaths": [
+      "resource/system_battle_plans/bettle-old-9-2ADGHM速刷胖次.yaml",
+      "resource/system_battle_plans/bettle-old-8-5AI六潜胖次.yaml",
+      "resource/system_battle_plans/bettle-old-8-2BJ低耗胖次.yaml",
+      "resource/system_battle_plans/bettle-old-9-4六潜练级.yaml",
+      "resource/system_battle_plans/bettle-周常-9-2.yaml",
+      "resource/system_battle_plans/bettle-周常-7-4.yaml",
+      "resource/system_battle_plans/bettle-周常-8-2.yaml",
+      "resource/system_battle_plans/bettle-周常-2-1.yaml"
+    ],
+    "defaultTimes": 99,
+    "defaultStopCondition": {
+      "loot_count_ge": 50
+    }
+  },
+  {
+    "id": "builtin_weekly_v2",
+    "name": "周常任务",
+    "type": "normal_fight",
+    "builtin": true,
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "description": "每周战斗任务（第1-10章），选择对应章节方案执行",
+    "forceRetry": true,
+    "planPaths": [
+      "resource/system_battle_plans/bettle-周常-1-1.yaml",
+      "resource/system_battle_plans/bettle-周常-2-1.yaml",
+      "resource/system_battle_plans/bettle-周常-3-1.yaml",
+      "resource/system_battle_plans/bettle-周常-4-1.yaml",
+      "resource/system_battle_plans/bettle-周常-5-5.yaml",
+      "resource/system_battle_plans/bettle-周常-6-4.yaml",
+      "resource/system_battle_plans/bettle-周常-7-4.yaml",
+      "resource/system_battle_plans/bettle-周常-8-2.yaml",
+      "resource/system_battle_plans/bettle-周常-9-2.yaml",
+      "resource/system_battle_plans/bettle-周常-10-1.yaml"
+    ],
+    "defaultTimes": 3
+  },
+  {
+    "id": "builtin_exercise",
+    "name": "自动演习",
+    "type": "exercise",
+    "builtin": true,
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "description": "每日自动完成演习",
+    "fleet_id": 1,
+    "defaultTimes": 1
+  },
+  {
+    "id": "builtin_campaign",
+    "name": "战役",
+    "type": "campaign",
+    "builtin": true,
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "description": "自动完成战役，使用时选择具体战役类型",
+    "campaign_name": "困难潜艇",
+    "defaultTimes": 1
+  },
+  {
+    "id": "builtin_decisive_6",
+    "name": "决战",
+    "type": "decisive",
+    "builtin": true,
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "description": "自动完成决战",
+    "chapter": 6,
+    "level1": [
+      "U-47",
+      "U-1405",
+      "U-1206",
+      "U-2540",
+      "U-81",
+      "U-96"
+    ],
+    "level2": [
+      "U-505",
+      "射水鱼",
+      "大青花鱼",
+      "M-296",
+      "鹦鹉螺",
+      "S-49",
+      "IIIA",
+      "K-21",
+      "U-441",
+      "潜甲",
+      "潜乙",
+      "伊-201",
+      "伊-25",
+      "鲃鱼",
+      "伊-400",
+      "激流",
+      "U-4501",
+      "U-459",
+      "U-14",
+      "U-35",
+      "K1"
+    ],
+    "flagship_priority": [],
+    "use_quick_repair": true,
+    "defaultTimes": 1
+  },
+  {
+    "id": "builtin_event_20260930",
+    "name": "活动·最强之舟 (20260930)",
+    "type": "event_fight",
+    "builtin": true,
+    "createdAt": "2026-10-01T00:00:00.000Z",
+    "description": "20260930 最强之舟活动练级：Ex-1/Ex-7 炸鱼(4SS)、Ex-2/Ex-8 两连夜战、Ex-5/Ex-11 三连夜战",
+    "planPaths": [
+      "resource/system_battle_plans/bettle-活动20260930-Ex1炸鱼.yaml",
+      "resource/system_battle_plans/bettle-活动20260930-Ex7炸鱼.yaml",
+      "resource/system_battle_plans/bettle-活动20260930-Ex2夜战.yaml",
+      "resource/system_battle_plans/bettle-活动20260930-Ex8夜战.yaml",
+      "resource/system_battle_plans/bettle-活动20260930-Ex5夜战.yaml",
+      "resource/system_battle_plans/bettle-活动20260930-Ex11夜战.yaml"
+    ],
+    "defaultTimes": 99
+  }
+]

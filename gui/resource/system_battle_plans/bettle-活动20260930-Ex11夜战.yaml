@@ -1,0 +1,32 @@
+# 20260930 最强之舟 Ex-11(H-5) A-C-D 3连夜战 (最高性价比练级点)
+# 压制机制: 只需要先压制I点即可，压制后稳定走A-C-D，无任何索敌要求，无舰种限制，装备完全自由！
+# 配队模式: 5位置任意练级船 + 埃姆登(享经验加成)，带队打手+老板模式自由配队，任意带装备
+# 阵型与策略: 夜战统一梯形阵(formation: 4)，打完D点夜战后撤退
+chapter: H
+map: 5
+event: '20260930'
+selected_nodes: ['0', A, C, D]
+fight_condition: 1
+repair_mode: 1
+node_defaults: {formation: 4, night: true, proceed: true}
+node_args:
+  A:
+    formation: 4
+    night: true
+    proceed: true
+    enemy_rules:
+      - [SS >= 1, 5]
+  C:
+    formation: 4
+    night: true
+    proceed: true
+    enemy_rules:
+      - [SS >= 1, 5]
+  D:
+    formation: 4
+    night: true
+    proceed: false
+    enemy_rules:
+      - [SS >= 1, 5]
+times: 99
+result: A
