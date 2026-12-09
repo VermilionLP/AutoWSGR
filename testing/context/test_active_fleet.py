@@ -33,14 +33,16 @@ def test_update_active_fleet_damage_per_battle() -> None:
     ctx.sync_before_combat(1, [Ship(name='胡德'), Ship(name='扶桑'), Ship(name='山城')])
     before = ctx.active_fleet_updated_at
 
-    ctx.update_active_fleet_damage([
-        ShipDamageState.NORMAL,
-        ShipDamageState.MODERATE,
-        ShipDamageState.SEVERE,
-        ShipDamageState.NO_SHIP,
-        ShipDamageState.NO_SHIP,
-        ShipDamageState.NO_SHIP,
-    ])
+    ctx.update_active_fleet_damage(
+        [
+            ShipDamageState.NORMAL,
+            ShipDamageState.MODERATE,
+            ShipDamageState.SEVERE,
+            ShipDamageState.NO_SHIP,
+            ShipDamageState.NO_SHIP,
+            ShipDamageState.NO_SHIP,
+        ]
+    )
 
     assert ctx.fleet(1).damage_states == [
         ShipDamageState.NORMAL,
