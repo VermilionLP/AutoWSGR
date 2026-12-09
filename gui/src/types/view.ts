@@ -348,7 +348,8 @@ export interface PlanFleetPresetSelectorViewObject {
 export interface SetupWizardVO {
   emuType: string;
   serial: string;
-  pythonPath: string;
+  /** 自动检测到的模拟器路径；为空表示未检测到。 */
+  detectedPath: string;
 }
 
 export interface PresetDetailVO {

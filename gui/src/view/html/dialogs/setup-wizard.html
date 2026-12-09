@@ -1,35 +1,63 @@
-  <!-- 首次运行引导向导 -->
+  <!-- 首次运行引导向导：选择模拟器 → 测试连接 → 完成 -->
   <div id="setup-wizard" class="modal-overlay" style="display:none">
-    <div class="modal card" style="max-width:460px">
-      <h3>欢迎使用 AutoWSGR GUI</h3>
-      <p style="margin:0 0 16px;font-size:13px;color:var(--text-secondary)">
-        首次运行需要配置模拟器连接信息。请确认以下设置后点击「确定」开始使用。
-      </p>
-      <div class="form-group">
-        <label>模拟器类型</label>
-        <select id="setup-emu-type" class="input">
-          <option value="雷电">雷电</option>
-          <option value="蓝叠">蓝叠</option>
-          <option value="MuMu">MuMu</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label>ADB 端口 (serial) <span style="color:var(--accent)">*必填</span></label>
-        <div class="input-row">
-          <input type="text" id="setup-emu-serial" class="input" placeholder="如 127.0.0.1:16384">
-          <button class="btn btn-small" id="btn-setup-check-adb">检测</button>
+    <div class="modal card setup-wizard">
+      <h3>欢迎使用 AutoWSGR</h3>
+      <ol class="setup-steps">
+        <li class="setup-step-label" data-step="1">选择模拟器</li>
+        <li class="setup-step-label" data-step="2">测试连接</li>
+        <li class="setup-step-label" data-step="3">完成</li>
+      </ol>
+
+      <section class="setup-page" data-step="1">
+        <p id="setup-detect-hint" class="setup-lead"></p>
+        <div class="form-group">
+          <label>模拟器类型</label>
+          <select id="setup-emu-type" class="input">
+            <option value="雷电">雷电</option>
+            <option value="蓝叠">蓝叠</option>
+            <option value="MuMu">MuMu</option>
+          </select>
         </div>
-        <span id="setup-serial-hint" class="config-hint" style="color:var(--text-secondary)">
-          请先启动模拟器，然后点击「检测」自动获取，或手动填写。
-        </span>
-      </div>
-      <div class="form-group">
-        <label>Python 解释器路径 <span style="font-size:12px;color:var(--text-secondary)">(推荐留空)</span></label>
-        <input type="text" id="setup-python-path" class="input" placeholder="留空将自动使用内置 Python，推荐留空">
-        <span class="config-hint">仅高级用户需要手动指定，留空即可。</span>
-      </div>
-      <div class="modal-actions">
-        <button class="btn btn-primary" id="btn-setup-confirm">确定</button>
-      </div>
+        <div class="form-group">
+          <label>ADB 地址 (serial)</label>
+          <div class="input-row">
+            <input type="text" id="setup-emu-serial" class="input" placeholder="如 emulator-5554 或 127.0.0.1:16384">
+            <button class="btn btn-small" id="btn-setup-check-adb">检测</button>
+          </div>
+          <span id="setup-serial-hint" class="config-hint">
+            请先启动模拟器，然后点击「检测」自动获取，或手动填写。
+          </span>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-primary" id="btn-setup-next">下一步：测试连接</button>
+        </div>
+      </section>
+
+      <section class="setup-page" data-step="2">
+        <p id="setup-test-status" class="setup-lead">正在连接模拟器并截取画面…</p>
+        <div class="setup-preview">
+          <img id="setup-preview-image" alt="模拟器当前画面">
+        </div>
+        <p class="config-hint">截图应该是你的模拟器画面。如果不对，返回上一步修改 ADB 地址。</p>
+        <div class="modal-actions">
+          <button class="btn" id="btn-setup-back">上一步</button>
+          <button class="btn" id="btn-setup-retest">重新测试</button>
+          <button class="btn" id="btn-setup-skip">跳过测试</button>
+          <button class="btn btn-primary" id="btn-setup-confirm-screen">画面正确</button>
+        </div>
+      </section>
+
+      <section class="setup-page" data-step="3">
+        <p class="setup-lead">设置完成，点击「开始使用」后程序会启动后端并连接模拟器。</p>
+        <dl class="setup-summary">
+          <dt>模拟器</dt><dd id="setup-summary-type"></dd>
+          <dt>ADB 地址</dt><dd id="setup-summary-serial"></dd>
+        </dl>
+        <p class="config-hint">以后可以在「设置 → 模拟器与账号」中修改；Python 路径等高级选项在「设置 → 开发者选项」。</p>
+        <div class="modal-actions">
+          <button class="btn" id="btn-setup-back-2">上一步</button>
+          <button class="btn btn-primary" id="btn-setup-confirm">开始使用</button>
+        </div>
+      </section>
     </div>
   </div>

@@ -31,7 +31,24 @@ export interface AdbServiceDependencies {
     args: string[],
     options: AdbCommandOptions,
   ): Promise<AdbCommandResult>;
+  /** 执行并以二进制读取 stdout（截图）。 */
+  executeBinary?(
+    executable: string,
+    args: string[],
+    timeout: number,
+  ): Promise<Buffer>;
 }
+
+export interface AdbScreenshotResult {
+  success: boolean;
+  serial: string;
+  /** PNG 图片的 base64，失败时为空。 */
+  pngBase64: string;
+  message: string;
+}
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+const SERIAL_PATTERN = /^[A-Za-z0-9._:[\]-]+$/;
 
 export interface AdbDeviceCommandResult {
   success: boolean;
@@ -51,6 +68,15 @@ export class AdbService {
           stdout: result.stdout,
           stderr: result.stderr,
         };
+      },
+      executeBinary: async (executable, args, timeout) => {
+        const result = await execFileAsync(executable, args, {
+          windowsHide: true,
+          timeout,
+          encoding: 'buffer',
+          maxBuffer: 64 * 1024 * 1024,
+        });
+        return result.stdout;
       },
     },
   ) {}
@@ -140,7 +166,7 @@ export class AdbService {
     rawSerial: string,
   ): Promise<AdbDeviceCommandResult> {
     const serial = String(rawSerial ?? '').trim();
-    if (!serial || !/^[A-Za-z0-9._:[\]-]+$/.test(serial)) {
+    if (!serial || !SERIAL_PATTERN.test(serial)) {
       return {
         success: false,
         serial,
@@ -199,6 +225,48 @@ export class AdbService {
           .find(Boolean)
           || 'ADB 命令执行失败',
       };
+    }
+  }
+
+  /**
+   * 截取设备当前画面，供首次启动向导让用户确认连接的是正确的模拟器。
+   * 网络地址形式的 serial 先执行 connect；`emulator-5554` 这类本地设备无需连接。
+   */
+  async captureScreenshot(rawSerial: string): Promise<AdbScreenshotResult> {
+    const serial = String(rawSerial ?? '').trim();
+    const fail = (message: string): AdbScreenshotResult => ({
+      success: false,
+      serial,
+      pngBase64: '',
+      message,
+    });
+    if (!serial || !SERIAL_PATTERN.test(serial)) return fail('ADB 地址格式不正确');
+    if (!this.dependencies.executeBinary) return fail('当前环境不支持截图');
+
+    if (serial.includes(':')) {
+      const connected = await this.runDeviceCommand('connect', serial);
+      if (!connected.success) return fail(connected.message || '无法连接到模拟器');
+    }
+
+    try {
+      const png = await this.dependencies.executeBinary(
+        this.executable(),
+        ['-s', serial, 'exec-out', 'screencap', '-p'],
+        15000,
+      );
+      if (png.length < 8 || !png.subarray(0, 4).equals(PNG_SIGNATURE)) {
+        return fail('截图失败：设备没有返回有效画面，请确认模拟器已完全启动');
+      }
+      return {
+        success: true,
+        serial,
+        pngBase64: png.toString('base64'),
+        message: '截图成功',
+      };
+    } catch (error) {
+      const details = error as { message?: string; stderr?: Buffer | string };
+      const stderr = String(details.stderr ?? '').trim();
+      return fail(stderr || details.message || '截图失败');
     }
   }
 }

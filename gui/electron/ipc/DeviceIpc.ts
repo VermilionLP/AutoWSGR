@@ -35,6 +35,13 @@ export function registerDeviceIpc(
   );
 
   ipc.handle(
+    'capture-adb-screenshot',
+    async (_event, serial: string) => {
+      return dependencies.adb.captureScreenshot(serial);
+    },
+  );
+
+  ipc.handle(
     'disconnect-adb-device',
     async (_event, serial: string) => {
       return dependencies.adb.runDeviceCommand('disconnect', serial);

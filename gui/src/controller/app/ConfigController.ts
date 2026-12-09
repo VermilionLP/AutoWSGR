@@ -76,6 +76,13 @@ export interface ConfigControllerHost {
   configDir: string;
 }
 
+/** 各模拟器默认的 ADB 地址（雷电多开时第 n 个实例为 emulator-5554+2n）。 */
+const DEFAULT_SERIALS: Record<string, string> = {
+  雷电: 'emulator-5554',
+  MuMu: '127.0.0.1:16384',
+  蓝叠: '127.0.0.1:5555',
+};
+
 export class ConfigController {
   private savedConfigSnapshot: string | null = null;
 
@@ -635,55 +642,95 @@ export class ConfigController {
     }
   }
 
-  /** 首次运行引导向导 */
+  /** 首次运行三步向导：选择模拟器 → 测试连接（截图确认）→ 完成。 */
   showSetupWizard(): Promise<void> {
+    const view = this.host.setupView;
     const cfg = this.host.configModel.current;
-    this.host.setupView.show({
-      emuType: cfg.emulator.type || '雷电',
-      serial: cfg.emulator.serial || '',
-      pythonPath: '',
+    const emuType = cfg.emulator.type || '雷电';
+    view.show({
+      emuType,
+      serial: cfg.emulator.serial || DEFAULT_SERIALS[emuType] || '',
+      detectedPath: cfg.emulator.path || '',
     });
 
+    const runTest = async (): Promise<void> => {
+      const { serial } = view.collectValues();
+      view.setTesting();
+      const capture = this.gateway?.captureAdbScreenshot;
+      if (!capture) {
+        view.setTestResult({ success: false, message: '当前环境不支持截图测试，可以跳过' });
+        return;
+      }
+      try {
+        const result = await capture(serial);
+        view.setTestResult(result);
+        Logger.debug(`向导连接测试: serial=${serial} success=${result.success} ${result.message}`);
+      } catch (error) {
+        view.setTestResult({
+          success: false,
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+    };
+
+    const goToFinish = (): void => {
+      const vals = view.collectValues();
+      view.setSummary(vals.emuType, vals.serial);
+      view.showStep(3);
+    };
+
     return new Promise<void>((resolve) => {
-      this.host.setupView.onCheckAdb = async () => {
+      view.onTypeChange = (type) => {
+        const { serial } = view.collectValues();
+        const knownDefaults = Object.values(DEFAULT_SERIALS);
+        if (!serial || knownDefaults.includes(serial)) {
+          view.setSerialValue(DEFAULT_SERIALS[type] ?? '');
+        }
+      };
+
+      view.onCheckAdb = async () => {
         const bridge = this.gateway;
         if (!bridge?.checkAdbDevices) return;
-        this.host.setupView.setCheckAdbLoading(true);
+        view.setCheckAdbLoading(true);
         try {
           const devices = await bridge.checkAdbDevices();
           const online = devices.filter(d => d.status === 'device');
           if (online.length > 0) {
-            this.host.setupView.setSerialValue(online[0].serial);
-            this.host.setupView.setSerialHint(`已检测到设备: ${online.map(d => d.serial).join(', ')}`, 'info');
+            view.setSerialValue(online[0].serial);
+            view.setSerialHint(`已检测到设备: ${online.map(d => d.serial).join(', ')}`, 'info');
           } else {
-            this.host.setupView.setSerialHint('未发现在线设备，请确认模拟器已启动。', 'error');
+            view.setSerialHint('未发现在线设备，请确认模拟器已启动；网络地址形式的端口可直接填写后测试。', 'error');
           }
         } catch {
-          this.host.setupView.setSerialHint('检测失败，请手动填写。', 'error');
+          view.setSerialHint('检测失败，请手动填写。', 'error');
         } finally {
-          this.host.setupView.setCheckAdbLoading(false);
+          view.setCheckAdbLoading(false);
         }
       };
 
-      this.host.setupView.onConfirm = async () => {
-        const vals = this.host.setupView.collectValues();
-        if (!vals.serial) {
-          this.host.setupView.setSerialHint('请填写 ADB serial（不能为空）', 'error');
-          this.host.setupView.focusSerial();
+      view.onNext = () => {
+        if (!view.collectValues().serial) {
+          view.setSerialHint('请填写 ADB 地址（不能为空）', 'error');
+          view.focusSerial();
           return;
         }
+        view.showStep(2);
+        void runTest();
+      };
+      view.onRetest = () => void runTest();
+      view.onSkipTest = goToFinish;
+      view.onConfirmScreen = goToFinish;
+      view.onBack = (from) => view.showStep(from === 3 ? 2 : 1);
 
+      view.onConfirm = async () => {
+        const vals = view.collectValues();
         this.host.configModel.update({
           emulator: {
+            ...this.host.configModel.current.emulator,
             type: vals.emuType,
             serial: vals.serial,
           },
         });
-
-        const pyPath = vals.pythonPath || null;
-        if (this.gateway?.setPythonPath) {
-          await this.gateway.setPythonPath(pyPath);
-        }
 
         const bridge = this.gateway;
         if (bridge) {
@@ -691,7 +738,7 @@ export class ConfigController {
         }
 
         browserStorageStore.set('setupComplete', 'true');
-        this.host.setupView.hide();
+        view.hide();
         Logger.info(`初始配置完成: 模拟器=${vals.emuType}, serial=${vals.serial}`);
         resolve();
       };

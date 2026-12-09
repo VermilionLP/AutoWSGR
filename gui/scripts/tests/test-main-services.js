@@ -19,6 +19,7 @@ const {
   testBackendShipNamesPath,
   testPythonEnvironmentService,
   testAdbService,
+  testAdbScreenshot,
   testCudaEnvironmentService,
 } = require('./main-services/test-environment-and-device');
 const {
@@ -44,6 +45,7 @@ async function main() {
   testCombatPlanServices();
   await testPlanExportService();
   await testAdbService();
+  await testAdbScreenshot();
   await testCudaEnvironmentService();
   testShipLibraryService();
   testShipNameSynchronizer();

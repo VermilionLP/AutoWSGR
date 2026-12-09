@@ -57,6 +57,14 @@ export interface AdbOperationResult {
   message: string;
 }
 
+export interface AdbScreenshotResult {
+  success: boolean;
+  serial: string;
+  /** PNG 图片的 base64，失败时为空。 */
+  pngBase64: string;
+  message: string;
+}
+
 export interface CudaValidationResult {
   valid: boolean;
   path: string;
@@ -354,6 +362,7 @@ export interface ElectronBridge {
   checkAdbDevices: () => Promise<{ serial: string; status: string }[]>;
   connectAdbDevice: (serial: string) => Promise<AdbOperationResult>;
   disconnectAdbDevice: (serial: string) => Promise<AdbOperationResult>;
+  captureAdbScreenshot: (serial: string) => Promise<AdbScreenshotResult>;
   getAppRoot: () => Promise<string>;
   getPlansDir: () => Promise<string>;
   getConfigDir: () => Promise<string>;

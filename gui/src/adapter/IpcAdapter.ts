@@ -112,6 +112,7 @@ export function getStartupGateway(): StartupGateway | undefined {
 
 export type ConfigurationGateway = Pick<
   ElectronBridge,
+  | 'captureAdbScreenshot'
   | 'checkAdbDevices'
   | 'commitGuiSettings'
   | 'detectEmulator'

@@ -345,6 +345,10 @@ const electronBridge = {
     return ipcRenderer.invoke('connect-adb-device', serial);
   },
 
+  captureAdbScreenshot: (serial: string) => {
+    return ipcRenderer.invoke('capture-adb-screenshot', serial);
+  },
+
   disconnectAdbDevice: (serial: string) => {
     return ipcRenderer.invoke('disconnect-adb-device', serial);
   },

@@ -595,7 +595,68 @@ async function testCudaEnvironmentService() {
   });
 }
 
+/** 验证向导截图：网络地址先 connect，本地设备直接截图，无效输出判为失败。 */
+async function testAdbScreenshot() {
+  const appPaths = new AppPaths({
+    moduleDirectory: path.join(temporaryDirectory, 'adb-shot', 'dist', 'electron'),
+    isPackaged: () => false,
+    getPath: () => path.join(temporaryDirectory, 'adb-shot-user-data'),
+    getResourcesPath: () => path.join(temporaryDirectory, 'adb-shot', 'resources'),
+  });
+  const textCalls = [];
+  const binaryCalls = [];
+  const binaryResponses = [];
+  let connectedDevices = 'List of devices attached\n127.0.0.1:16384\tdevice\n';
+  const service = new AdbService(appPaths, {
+    execute: async (executable, args) => {
+      textCalls.push(args);
+      return args[0] === 'devices'
+        ? { stdout: connectedDevices, stderr: '' }
+        : { stdout: 'connected', stderr: '' };
+    },
+    executeBinary: async (executable, args, timeout) => {
+      binaryCalls.push({ args, timeout });
+      const response = binaryResponses.shift();
+      if (response instanceof Error) throw response;
+      return response;
+    },
+  });
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('img')]);
+
+  binaryResponses.push(png);
+  const local = await service.captureScreenshot('emulator-5554');
+  assert.equal(local.success, true);
+  assert.equal(local.pngBase64, png.toString('base64'));
+  assert.equal(textCalls.length, 0, '本地设备无需 adb connect');
+  assert.deepEqual(binaryCalls[0].args, ['-s', 'emulator-5554', 'exec-out', 'screencap', '-p']);
+
+  binaryResponses.push(png);
+  assert.equal((await service.captureScreenshot('127.0.0.1:16384')).success, true);
+  assert.deepEqual(textCalls[0], ['connect', '127.0.0.1:16384']);
+
+  connectedDevices = 'List of devices attached\n';
+  const unreachable = await service.captureScreenshot('127.0.0.1:7555');
+  assert.equal(unreachable.success, false);
+  assert.equal(binaryCalls.length, 2, '连接失败时不得继续截图');
+
+  binaryResponses.push(Buffer.from('error: device offline'));
+  const invalid = await service.captureScreenshot('emulator-5556');
+  assert.equal(invalid.success, false);
+  assert.match(invalid.message, /没有返回有效画面/);
+
+  const failure = new Error('spawn failed');
+  failure.stderr = Buffer.from("error: device 'emulator-5558' not found");
+  binaryResponses.push(failure);
+  assert.equal(
+    (await service.captureScreenshot('emulator-5558')).message,
+    "error: device 'emulator-5558' not found",
+  );
+
+  assert.equal((await service.captureScreenshot('bad address!')).message, 'ADB 地址格式不正确');
+}
+
 module.exports = {
+  testAdbScreenshot,
   testBackendShipNamesPath,
   testPythonEnvironmentService,
   testAdbService,
