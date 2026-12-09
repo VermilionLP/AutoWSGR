@@ -40,7 +40,7 @@
   },
   "C": {
     "type": "Normal",
-    "detour": false,
+    "detour": true,
     "night": false,
     "position": [
       0.383,
@@ -64,7 +64,7 @@
     ]
   },
   "E": {
-    "type": "Boss",
+    "type": "Normal",
     "detour": false,
     "night": false,
     "position": [
@@ -75,7 +75,7 @@
   },
   "F": {
     "type": "Normal",
-    "detour": false,
+    "detour": true,
     "night": false,
     "position": [
       0.436,
@@ -87,7 +87,7 @@
     ]
   },
   "G": {
-    "type": "Boss",
+    "type": "Normal",
     "detour": false,
     "night": false,
     "position": [
@@ -136,7 +136,7 @@
     ]
   },
   "K": {
-    "type": "Boss",
+    "type": "Suppress",
     "detour": false,
     "night": false,
     "position": [
@@ -146,7 +146,7 @@
     "next": []
   },
   "L": {
-    "type": "Boss",
+    "type": "Suppress",
     "detour": false,
     "night": false,
     "position": [

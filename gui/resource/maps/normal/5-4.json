@@ -64,13 +64,15 @@
   },
   "E": {
     "type": "Normal",
-    "detour": false,
+    "detour": true,
     "night": false,
     "position": [
       0.507,
       0.876
     ],
-    "next": []
+    "next": [
+      "G"
+    ]
   },
   "F": {
     "type": "Start",
@@ -93,7 +95,6 @@
       0.758
     ],
     "next": [
-      "E",
       "H"
     ]
   },

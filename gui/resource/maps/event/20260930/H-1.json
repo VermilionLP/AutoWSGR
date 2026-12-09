@@ -52,7 +52,7 @@
   },
   "D": {
     "type": "Normal",
-    "detour": false,
+    "detour": true,
     "night": false,
     "position": [
       0.29,
@@ -90,7 +90,7 @@
     ]
   },
   "G": {
-    "type": "Boss",
+    "type": "Suppress",
     "detour": false,
     "night": false,
     "position": [
@@ -100,7 +100,7 @@
     "next": []
   },
   "H": {
-    "type": "Boss",
+    "type": "Normal",
     "detour": false,
     "night": false,
     "position": [
@@ -135,7 +135,7 @@
     ]
   },
   "K": {
-    "type": "Boss",
+    "type": "Normal",
     "detour": false,
     "night": false,
     "position": [
