@@ -36,6 +36,8 @@ export interface ConfigurationIpcDependencies {
   cudaEnvironment: CudaEnvironmentService;
   pythonEnvironment: PythonEnvironmentService;
   windows: WindowService;
+  /** 内置 PyTorch 构建；设置页据此提示能否使用 CUDA。 */
+  bundledTorchInfo(): { version: string; cuda: string | null } | null;
 }
 
 /** 注册同步配置 getter 和异步配置操作。 */
@@ -67,6 +69,10 @@ export function registerConfigurationIpc(
 
   ipc.on('get-cuda-path-sync', (event) => {
     event.returnValue = configuration.cudaPath();
+  });
+
+  ipc.on('get-bundled-torch-info-sync', (event) => {
+    event.returnValue = dependencies.bundledTorchInfo();
   });
 
   ipc.on('get-save-backend-screenshots-sync', (event) => {

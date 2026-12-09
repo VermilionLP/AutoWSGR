@@ -130,6 +130,14 @@ export class ConfigController {
     await this.autoSaveRun;
   }
 
+  /** 内置 PyTorch 的 CUDA 版本；外部后端或旧版主进程未提供时返回 undefined（不提示）。 */
+  private readBundledTorchCuda(): string | null | undefined {
+    if (this.gateway?.getBackendStartupMode() === 'external') return undefined;
+    if (typeof this.gateway?.getBundledTorchInfo !== 'function') return undefined;
+    const info = this.gateway.getBundledTorchInfo();
+    return info ? info.cuda : undefined;
+  }
+
   private async runAutoSave(): Promise<void> {
     if (this.autoSaving) {
       this.autoSavePending = true;
@@ -425,6 +433,7 @@ export class ConfigController {
         this.gateway?.getBackendStartupMode() ?? 'managed',
       backendRepoPath: this.gateway?.getBackendRepoPath() ?? '',
       ocrGpuMode: this.gateway?.getOcrGpuMode() ?? 'auto',
+      bundledTorchCuda: this.readBundledTorchCuda(),
       ocrMirror: cfg.ocr.mirror,
       enhancedShipOcr: cfg.ocr.enhanced_ship_ocr,
       ocrConfidence: cfg.ocr.ship_name_match_confidence,

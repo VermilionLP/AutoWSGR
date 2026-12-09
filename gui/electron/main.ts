@@ -6,6 +6,7 @@ import * as path from 'path';
 import {
   initPythonEnv, clearPythonCache,
   isAllowedPythonVersion, findPython, checkEnvironment, readBundledBackendManifest,
+  readBundledTorchInfo,
   backendShipNamesPath,
 } from './pythonEnv';
 import { detectEmulator } from './emulatorDetect';
@@ -432,6 +433,9 @@ registerConfigurationIpc(ipcMain, {
   configuration: guiConfigurationService,
   settingsCommit: guiSettingsCommitService,
   cudaEnvironment: cudaEnvironmentService,
+  bundledTorchInfo: () => readBundledTorchInfo(
+    path.join(appPaths.appRoot(), 'python', 'site-packages'),
+  ),
   pythonEnvironment: pythonEnvironmentService,
   windows: windowService,
 });

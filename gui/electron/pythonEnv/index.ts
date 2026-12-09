@@ -35,6 +35,8 @@ export {
   BUNDLED_BACKEND_MANIFEST,
   checkEnvironment,
   readBundledBackendManifest,
+  readBundledTorchInfo,
+  type BundledTorchInfo,
 } from './envCheck';
 
 export {

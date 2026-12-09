@@ -79,6 +79,9 @@ jobs:
       - name: Test startup check cache
         run: node scripts/tests/test-startup-cache.mjs
 
+      - name: Test CUDA packaging option
+        run: node scripts/tests/test-torch-variant.mjs
+
       - name: Test migration compatibility
         run: node scripts/tests/test-migrations.js
 

@@ -46,6 +46,13 @@ const electronBridge = {
     return ipcRenderer.sendSync('get-cuda-path-sync') as string;
   },
 
+  getBundledTorchInfo: () => {
+    return ipcRenderer.sendSync('get-bundled-torch-info-sync') as {
+      version: string;
+      cuda: string | null;
+    } | null;
+  },
+
   getSaveBackendScreenshots: () => {
     return ipcRenderer.sendSync('get-save-backend-screenshots-sync') as boolean;
   },

@@ -432,6 +432,8 @@ export interface ElectronBridge {
     mode: 'auto' | 'cpu' | 'cuda',
   ) => Promise<void>;
   getCudaPath: () => string;
+  /** 内置 PyTorch 构建：版本与 CUDA 版本（CPU 版为 null）；未安装时为 null。 */
+  getBundledTorchInfo: () => { version: string; cuda: string | null } | null;
   setCudaPath: (cudaPath: string | null) => Promise<void>;
   validateCudaPath: (
     cudaPath: string,

@@ -326,3 +326,15 @@
     flex: 0 0 var(--config-short-field-width);
   }
 }
+
+/* 识别加速：内置 PyTorch 构建提示 */
+.config-torch-hint {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.config-torch-hint[hidden] { display: none; }
+.config-torch-hint[data-variant='cuda'] { color: var(--success); }

@@ -118,6 +118,7 @@ export class ConfigView {
   private backendStartupMode = element<HTMLInputElement>('cfg-use-external-backend');
   private backendRepoPath = element<HTMLInputElement>('cfg-backend-repo-path');
   private ocrGpuMode = element<HTMLSelectElement>('cfg-ocr-gpu-mode');
+  private torchHint = element<HTMLElement>('cfg-torch-hint');
   private ocrMirror = element<HTMLSelectElement>('cfg-ocr-mirror');
   private enhancedShipOcr = element<HTMLInputElement>('cfg-enhanced-ship-ocr');
   private ocrConfidence = element<HTMLInputElement>('cfg-ocr-confidence');
@@ -297,6 +298,7 @@ export class ConfigView {
     this.backendStartupMode.checked = vo.backendStartupMode === 'external';
     this.backendRepoPath.value = vo.backendRepoPath;
     this.ocrGpuMode.value = vo.ocrGpuMode;
+    this.renderTorchHint(vo.bundledTorchCuda);
     this.ocrMirror.value = vo.ocrMirror;
     this.enhancedShipOcr.checked = vo.enhancedShipOcr;
     this.setRangeValue(this.ocrConfidenceRange, this.ocrConfidence, vo.ocrConfidence);
@@ -697,6 +699,20 @@ export class ConfigView {
   private bindNumberRange(range: HTMLInputElement, number: HTMLInputElement): void {
     range.addEventListener('input', () => { number.value = range.value; });
     number.addEventListener('input', () => { range.value = number.value; });
+  }
+
+  /** 识别加速下方提示内置 PyTorch 能否使用 CUDA。 */
+  private renderTorchHint(cuda: string | null | undefined): void {
+    if (cuda === undefined) {
+      this.torchHint.hidden = true;
+      return;
+    }
+    this.torchHint.hidden = false;
+    this.torchHint.dataset['variant'] = cuda ? 'cuda' : 'cpu';
+    this.torchHint.textContent = cuda
+      ? `内置 PyTorch 为 CUDA ${cuda} 版，可使用 NVIDIA 显卡加速文字识别。`
+      : '内置 PyTorch 为 CPU 版，“自动”只会使用 CPU，“强制 CUDA”会启动失败。'
+        + '需要显卡加速时，用 npm run prepare-backend:cuda 重新打包后端，或安装 CUDA 版安装包。';
   }
 
   private setRangeValue(range: HTMLInputElement, number: HTMLInputElement, value: number): void {

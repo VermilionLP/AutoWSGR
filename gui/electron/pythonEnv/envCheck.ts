@@ -85,6 +85,27 @@ export function readBundledBackendManifest(
   return null;
 }
 
+/** 内置 PyTorch 的构建信息：版本与 CUDA 版本（CPU 版为 null）；未安装时返回 null。 */
+export interface BundledTorchInfo {
+  version: string;
+  cuda: string | null;
+}
+
+/** 直接读取 torch/version.py，不启动 Python（手动替换的 CUDA 版也能识别）。 */
+export function readBundledTorchInfo(
+  sitePackages: string = localSitePackages(),
+): BundledTorchInfo | null {
+  try {
+    const text = fs.readFileSync(path.join(sitePackages, 'torch', 'version.py'), 'utf-8');
+    const version = text.match(/^__version__\s*=\s*['"]([^'"]+)['"]/m)?.[1];
+    if (!version) return null;
+    const cuda = text.match(/^cuda\s*(?::[^=]*)?=\s*['"]([^'"]+)['"]/m)?.[1] ?? null;
+    return { version, cuda };
+  } catch {
+    return null;
+  }
+}
+
 type CoreDepProbeResult = Record<
   (typeof PYTHON_DEPENDENCY_SPECS)[number]['key'],
   boolean
@@ -267,6 +288,14 @@ export async function checkEnvironment(): Promise<EnvCheckResult> {
       if (manifest) {
         const commit = manifest.commit ? ` @ ${manifest.commit.slice(0, 8)}` : '';
         ctx.sendProgress(`内置后端 ${manifest.autowsgr_version}${commit} ✓`);
+        const torch = readBundledTorchInfo();
+        if (torch) {
+          ctx.sendProgress(
+            torch.cuda
+              ? `PyTorch ${torch.version}（CUDA ${torch.cuda}，可用 NVIDIA 显卡加速文字识别）`
+              : `PyTorch ${torch.version}（CPU 版，文字识别不能使用 CUDA）`,
+          );
+        }
       }
     }
     const builtinAdb = path.join(ctx.appRoot(), 'adb', 'adb.exe');

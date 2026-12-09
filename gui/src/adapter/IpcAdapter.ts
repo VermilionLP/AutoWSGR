@@ -128,6 +128,7 @@ export type ConfigurationGateway = Pick<
   | 'getBackendPort'
   | 'getBackendRepoPath'
   | 'getBackendStartupMode'
+  | 'getBundledTorchInfo'
   | 'getCudaPath'
   | 'getGuiAutomationSettings'
   | 'getAllowTestUpdates'

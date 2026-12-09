@@ -59,6 +59,8 @@ export interface ConfigViewObject {
   backendStartupMode: 'managed' | 'external';
   backendRepoPath: string;
   ocrGpuMode: 'auto' | 'cpu' | 'cuda';
+  /** 内置 PyTorch 的 CUDA 版本；CPU 版为 null，未知（外部后端等）为 undefined。 */
+  bundledTorchCuda?: string | null;
   ocrMirror: 'origin' | 'github' | 'tencent' | 'modelscope';
   enhancedShipOcr: boolean;
   ocrConfidence: number;

@@ -1,4 +1,19 @@
+const fs = require('node:fs');
+const path = require('node:path');
 const packageMetadata = require('../package.json');
+
+/** 内置后端的 PyTorch 构建（cpu / cu132 …），由 prepare-backend 写入清单。 */
+function bundledTorchVariant() {
+  try {
+    const manifest = JSON.parse(fs.readFileSync(
+      path.join(__dirname, '..', 'python', 'site-packages', '.autowsgr-bundle.json'),
+      'utf8',
+    ));
+    return typeof manifest.torch_variant === 'string' ? manifest.torch_variant : 'cpu';
+  } catch {
+    return 'cpu';
+  }
+}
 
 const base = packageMetadata.build;
 const version = process.env.AUTOWSGR_RELEASE_VERSION
@@ -15,6 +30,10 @@ if (!channel) {
   );
 }
 
+const torchVariant = bundledTorchVariant();
+// CUDA 版安装包单独命名并输出到独立目录，不覆盖普通安装包。
+const flavorSuffix = torchVariant === 'cpu' ? '' : '-cuda';
+
 module.exports = {
   ...base,
   extraMetadata: {
@@ -22,7 +41,7 @@ module.exports = {
   },
   directories: {
     ...base.directories,
-    output: `release/${channel}`,
+    output: `release/${channel}${flavorSuffix}`,
   },
   publish: {
     ...base.publish,
@@ -31,5 +50,6 @@ module.exports = {
   nsis: {
     ...base.nsis,
     include: 'build/installer.nsh',
+    artifactName: `\${productName}-Setup-\${version}${flavorSuffix}.\${ext}`,
   },
 };

@@ -86,6 +86,20 @@ GPU 技术并独立解析：
 - FastOCR 是独立的 CPU-only 舰名文字识别路径，不受此设置影响，也不参与
   WSG-NCC 舰船卡身份识别。
 
+内置后端默认带 PyPI 的 CPU 版 PyTorch，EasyOCR 无法使用 CUDA。需要显卡加速时用
+CUDA 打包选项：
+
+```text
+npm run prepare-backend:cuda      # 开发版：内置后端换成 CUDA 版 PyTorch（默认 cu132）
+npm run dist:cuda                 # CUDA 版安装包，输出到 release/<channel>-cuda/，文件名带 -cuda
+node scripts/prepare-backend.js --cuda=cu134   # 指定其他 CUDA 变体
+```
+
+它在锁定依赖装好后，把 torch 换成 PyTorch 官方索引上同版本的 CUDA 构建（约多 2 GB），
+torchvision 保持 PyPI 版本；清单 `.autowsgr-bundle.json` 记录 `torch_variant`。
+GUI 启动日志和“设置 → 识别加速”直接读取内置 `torch/version.py`，提示当前是 CPU 版
+还是 CUDA 版（手动替换的 CUDA 版也能识别）。
+
 managed Python 依赖契约显式安装并导入检查 `cffi>=1.17,<3`、
 `rendercanvas>=2.4,<3` 和 `wgpu==0.32.0`；健康检查只导入
 `wgpu.backends.wgpu_native`，不要求机器必须存在 GPU adapter。

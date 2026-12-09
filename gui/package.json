@@ -42,7 +42,9 @@
     "prepare-adb": "node scripts/prepare-adb.js",
     "pack": "npm run clean:release && npm run build && electron-builder --dir --config build/electron-builder.release.cjs --publish never",
     "dist": "npm run clean:release && npm run prepare-python && npm run prepare-adb && npm run prepare-backend && npm run build && electron-builder --config build/electron-builder.release.cjs --publish never",
+    "dist:cuda": "npm run clean:release && npm run prepare-python && npm run prepare-adb && npm run prepare-backend:cuda && npm run build && electron-builder --config build/electron-builder.release.cjs --publish never",
     "prepare-backend": "node scripts/prepare-backend.js",
+    "prepare-backend:cuda": "node scripts/prepare-backend.js --cuda",
     "gen:api-types": "openapi-typescript ../contracts/openapi.json --default-non-nullable false -o src/types/api.generated.ts",
     "check:api-types": "node scripts/check-api-types.js",
     "test:diagnostics": "npm run build && node scripts/tests/test-diagnostics.js"
