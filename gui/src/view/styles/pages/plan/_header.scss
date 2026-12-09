@@ -25,8 +25,8 @@
 .badge {
   display: inline-block;
   background: var(--accent-subtle);
-  color: var(--accent);
-  font-size: 11px;
+  color: var(--accent-text);
+  font-size: 12px;
   font-weight: 600;
   padding: 2px 10px;
   border-radius: var(--radius-pill);
@@ -105,7 +105,7 @@
   min-width: 88px;
   height: 26px;
   padding: 4px 7px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .plan-map-picker #plan-edit-map {
@@ -127,7 +127,7 @@
   justify-content: space-between;
   gap: 6px;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .plan-config-row > span:first-child,
@@ -139,7 +139,7 @@
   width: min(130px, 100%) !important;
   min-width: 0;
   height: 26px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .plan-config-pair .plan-config-row {
@@ -155,7 +155,7 @@
 .plan-repair-method .config-switch {
   gap: 5px;
   color: var(--text);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 @media (max-width: 880px) {

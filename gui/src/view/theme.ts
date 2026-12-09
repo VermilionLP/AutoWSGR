@@ -1,14 +1,22 @@
 /** 读取并应用主题、强调色和系统主题变化。 */
 import { browserStorageStore } from '../adapter/StorageAdapter';
 
+/** 默认强调色：海军金。 */
+export const DEFAULT_ACCENT_COLOR = '#e7b64c';
+/** 3.0 之前的默认强调色；没改过颜色的用户会存着它，按新默认值处理。 */
+const LEGACY_DEFAULT_ACCENT_COLOR = '#0f7dff';
+
 export function getThemeMode(): 'dark' | 'light' | 'system' {
   const mode = browserStorageStore.get('themeMode');
-  return mode === 'dark' || mode === 'system' ? mode : 'light';
+  return mode === 'light' || mode === 'system' ? mode : 'dark';
 }
 
 export function getAccentColor(): string {
-  const accent = browserStorageStore.get('accentColor') || '#0f7dff';
-  return /^#[0-9a-f]{6}$/i.test(accent) ? accent : '#0f7dff';
+  const stored = (browserStorageStore.get('accentColor') || '').toLowerCase();
+  if (!/^#[0-9a-f]{6}$/.test(stored) || stored === LEGACY_DEFAULT_ACCENT_COLOR) {
+    return DEFAULT_ACCENT_COLOR;
+  }
+  return stored;
 }
 
 interface RgbColor {
@@ -67,6 +75,11 @@ export function applyTheme(): void {
     resolved === 'light' ? 0.14 : 0.16,
   );
   document.documentElement.style.setProperty('--accent', accent);
+  // 用作文字颜色时，浅色主题需要更深的强调色才能保证对比度（金色在白底上太浅）。
+  document.documentElement.style.setProperty(
+    '--accent-text',
+    resolved === 'light' ? tintColor(accent, 0, 0.42) : accent,
+  );
   document.documentElement.style.setProperty('--accent-hover', hover);
   document.documentElement.style.setProperty(
     '--accent-foreground',

@@ -117,7 +117,8 @@ function assertDisposeDelegation(filePath, target) {
   assert.match(
     source,
     new RegExp(
-      String.raw`dispose\(\): void\s*\{\s*this\.${target}\.dispose\(\);\s*\}`,
+      // dispose() 必须释放该对象；同一方法里也可以释放其他资源（如滚动监听）。
+      String.raw`dispose\(\): void\s*\{[^}]*this\.${target}\.dispose\(\);[^}]*\}`,
     ),
     `${filePath} must dispose ${target}`,
   );

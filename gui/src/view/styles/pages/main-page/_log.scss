@@ -12,24 +12,33 @@
   font-size: 14px;
 }
 
+/* 页面标题行：标题 + 级别筛选 */
+.logs-header {
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 16px;
+}
+
 /* 过滤按钮行 */
 .log-filters {
   display: flex;
-  gap: 4px;
+  gap: 6px;
 }
 .log-filter-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 13px;
   cursor: pointer;
   transition: all 0.15s;
-  opacity: 0.5;
+  opacity: 0.55;
   user-select: none;
 }
 .log-filter-btn.active {
@@ -38,7 +47,7 @@
   background: var(--bg-inset);
 }
 .log-filter-btn[data-level="debug"].active  { color: var(--text-muted); }
-.log-filter-btn[data-level="info"].active    { color: var(--accent); }
+.log-filter-btn[data-level="info"].active    { color: var(--info); }
 .log-filter-btn[data-level="warning"].active { color: var(--warning); }
 .log-filter-btn[data-level="error"].active   { color: var(--danger); }
 .log-filter-btn:hover { opacity: 1; }
@@ -46,7 +55,7 @@
 .log-filter-count {
   min-width: 16px;
   text-align: center;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   padding: 0 4px;
   border-radius: 8px;
@@ -54,15 +63,14 @@
   line-height: 16px;
 }
 
-/* 日志容器 */
+/* 日志容器：正文用界面字体，时间用等宽数字 */
 .log-container {
   max-height: 260px;
   overflow-y: auto;
   background: var(--bg-inset);
   border-radius: var(--radius-sm);
   padding: 6px 0;
-  font-family: "Cascadia Code", "Consolas", "Courier New", monospace;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
 }
 
@@ -129,7 +137,7 @@
   box-shadow: var(--shadow-card);
 }
 .ops-btn {
-  font-size: 11px !important;
+  font-size: 12px !important;
   padding: 3px 10px !important;
   border-radius: 12px !important;
   white-space: nowrap;
@@ -139,7 +147,7 @@
 }
 .ops-status {
   margin-left: auto;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-muted);
   white-space: nowrap;
 }
@@ -152,33 +160,43 @@
   margin-top: 1px;
 }
 .log-entry.level-debug .log-icon  { color: var(--text-muted); }
-.log-entry.level-info  .log-icon  { color: var(--accent); }
+.log-entry.level-info  .log-icon  { color: var(--info); }
 .log-entry.level-warn  .log-icon,
 .log-entry.level-warning .log-icon { color: var(--warning); }
 .log-entry.level-error .log-icon  { color: var(--danger); }
 .log-entry.level-critical .log-icon { color: #ff6b6b; }
 
-/* 日志正文区域 */
+/* 日志正文：时间、频道、消息同一行，消息过长时换行 */
 .log-body {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
 }
 
-/* 日志 meta 行：时间 + 频道 */
+/* 错误提示的建议与处理按钮另起一行 */
+.log-body > .log-hint,
+.log-body > .log-actions {
+  flex-basis: 100%;
+}
+
 .log-meta {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 1px;
+  gap: 8px;
 }
 .log-time {
   color: var(--text-muted);
-  font-size: 11px;
-  opacity: 0.7;
+  font-family: "Cascadia Code", "Consolas", monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .log-channel {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   padding: 0 5px;
   border-radius: 3px;
@@ -186,7 +204,7 @@
   white-space: nowrap;
 }
 .log-entry.level-debug  .log-channel { color: var(--text-muted); background: rgba(106,106,130,0.1); }
-.log-entry.level-info   .log-channel { color: var(--accent); background: var(--accent-subtle); }
+.log-entry.level-info   .log-channel { color: var(--info); background: var(--info-bg); }
 .log-entry.level-warn   .log-channel,
 .log-entry.level-warning .log-channel { color: var(--warning); background: rgba(251,191,36,0.1); }
 .log-entry.level-error  .log-channel { color: var(--danger); background: rgba(248,113,113,0.12); }
@@ -194,6 +212,8 @@
 
 /* 日志消息文本 */
 .log-msg {
+  flex: 1;
+  min-width: 0;
   white-space: pre-wrap;
   word-break: break-all;
 }

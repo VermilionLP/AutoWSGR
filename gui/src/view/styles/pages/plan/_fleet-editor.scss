@@ -192,7 +192,7 @@
   font-size: 10px;
 
   &.is-primary {
-    color: var(--accent);
+    color: var(--accent-text);
     background: var(--accent-subtle);
     border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
   }
@@ -203,7 +203,7 @@
     border-color: color-mix(in srgb, var(--success) 55%, var(--border));
 
     &[data-follow-mode="position"] {
-      color: var(--accent);
+      color: var(--accent-text);
       background: var(--accent-subtle);
       border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
     }
@@ -218,7 +218,7 @@
   }
 
   &[data-mode="position"] {
-    color: var(--accent);
+    color: var(--accent-text);
     background: var(--accent-subtle);
     border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
   }

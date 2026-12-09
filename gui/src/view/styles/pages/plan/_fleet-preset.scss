@@ -19,7 +19,7 @@
   flex: 0 0 auto;
   height: 22px;
   padding: 2px 7px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1;
   white-space: nowrap;
 }
@@ -136,7 +136,7 @@
   margin: 0;
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -178,7 +178,7 @@
   > span {
     flex: 0 0 auto;
     color: var(--text-secondary);
-    font-size: 10px;
+    font-size: 12px;
     white-space: nowrap;
   }
 }
@@ -288,7 +288,7 @@
   width: 100%;
   overflow: hidden;
   color: var(--text-secondary);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -312,7 +312,7 @@
 .fleet-team-card-modified {
   flex: 0 0 auto;
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.35;
   white-space: nowrap;
 }
@@ -323,7 +323,7 @@
   place-items: center;
   padding: 6px 10px;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
   text-align: center;
 }
 
@@ -366,7 +366,7 @@
   margin: 0;
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -443,7 +443,7 @@
   flex-direction: column;
   gap: 1px;
   color: var(--text-secondary);
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.35;
   text-align: center;
 }
@@ -466,7 +466,7 @@
   display: block;
   margin-bottom: 3px;
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: 12px;
   text-align: center;
 }
 
@@ -509,13 +509,13 @@
   padding: 6px;
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
   text-overflow: ellipsis;
 }
 
 .fleet-team-backup-card .fleet-team-card-empty {
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .fleet-team-main-card.candidate-only {

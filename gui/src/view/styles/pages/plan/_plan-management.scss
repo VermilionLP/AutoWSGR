@@ -36,7 +36,7 @@
   p {
     margin: 2px 0 0;
     color: var(--text-muted);
-    font-size: 10px;
+    font-size: 12px;
   }
 
   .btn {
@@ -83,7 +83,7 @@
 
   span {
     color: var(--text-muted);
-    font-size: 9px;
+    font-size: 12px;
   }
 
   strong {
@@ -132,7 +132,7 @@
   background: var(--bg-inset);
   border: 1px solid var(--border);
   border-radius: 5px;
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
 
   &:hover,
@@ -147,7 +147,7 @@
 .plan-management-delete {
   height: 26px;
   padding: 0 10px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .plan-management-filters {
@@ -162,7 +162,7 @@
   width: clamp(150px, 23vw, 250px);
   height: 26px;
   padding: 3px 8px;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .plan-management-kind-filter {
@@ -181,7 +181,7 @@
     background: transparent;
     border: 0;
     border-radius: 3px;
-    font-size: 9px;
+    font-size: 12px;
     cursor: pointer;
 
     &:hover {
@@ -202,7 +202,7 @@
   white-space: nowrap;
 
   > span:last-child {
-    font-size: 10px;
+    font-size: 12px;
   }
 }
 
@@ -214,7 +214,7 @@
   background: var(--warning-bg);
   border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--border));
   border-radius: 5px;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .plan-team-management-table-wrap {
@@ -228,10 +228,10 @@
 
 .plan-team-management-table {
   width: 100%;
-  min-width: 1020px;
+  min-width: 960px;
   table-layout: fixed;
   border-collapse: collapse;
-  font-size: 11px;
+  font-size: 12px;
 
   th,
   td {
@@ -248,7 +248,7 @@
     color: var(--text);
     background: var(--bg-card-solid);
     box-shadow: 0 1px 0 var(--border-strong);
-    font-size: 11px;
+    font-size: 12px;
   }
 
   th:nth-child(1) {
@@ -264,21 +264,21 @@
   }
 
   th:nth-child(4) {
-    width: 22%;
+    width: 20%;
   }
 
   th:nth-child(5) {
-    width: 18%;
+    width: 14%;
   }
 
   th:nth-child(6) {
     width: 118px;
   }
 
+  /* 操作列放得下“运行 / 加入队列 / 编辑”三个按钮，更多按钮换行。 */
   th:nth-child(7),
   td:last-child {
-    width: 204px;
-    white-space: nowrap;
+    width: 236px;
   }
 
   tbody tr {
@@ -318,7 +318,7 @@
   background: var(--bg-inset);
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
-  font-size: 9px;
+  font-size: 12px;
 
   &.battle {
     color: var(--warning);
@@ -346,13 +346,13 @@
 
   strong {
     color: var(--text);
-    font-size: 11px;
+    font-size: 12px;
   }
 
   small {
     margin-top: 2px;
     color: var(--text-muted);
-    font-size: 9px;
+    font-size: 12px;
   }
 }
 
@@ -367,7 +367,7 @@
 
 .plan-source-badge {
   padding: 2px 7px;
-  font-size: 9px;
+  font-size: 12px;
 
   &.system {
     color: var(--danger);
@@ -393,7 +393,7 @@
   color: var(--text-secondary);
   background: var(--bg-inset);
   border: 1px solid var(--border);
-  font-size: 9px;
+  font-size: 12px;
   text-overflow: ellipsis;
 
   &.missing {
@@ -405,20 +405,20 @@
 
 .plan-management-relation-empty {
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .plan-management-relation-error {
   overflow: hidden;
   color: var(--danger);
-  font-size: 10px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .plan-management-status {
   padding: 2px 7px;
-  font-size: 9px;
+  font-size: 12px;
 
   &.ok {
     color: var(--success);
@@ -438,13 +438,10 @@
 
 .plan-management-actions {
   .btn {
-    height: 24px;
-    padding: 3px 7px;
-    font-size: 10px;
-  }
-
-  .btn + .btn {
-    margin-left: 4px;
+    height: 28px;
+    margin: 2px 4px 2px 0;
+    padding: 0 8px;
+    font-size: 12px;
   }
 }
 

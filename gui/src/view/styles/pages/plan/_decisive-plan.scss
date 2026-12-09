@@ -41,7 +41,7 @@
     margin: 0;
     overflow: hidden;
     color: var(--text-muted);
-    font-size: 9px;
+    font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -55,7 +55,7 @@
   .btn {
     height: 24px;
     padding: 3px 8px;
-    font-size: 10px;
+    font-size: 12px;
   }
 }
 
@@ -77,21 +77,21 @@
   align-items: center;
   gap: 6px;
   color: var(--text-secondary);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 
   .input {
     width: 86px;
     height: 25px;
     padding: 3px 6px;
-    font-size: 10px;
+    font-size: 12px;
   }
 }
 
 .decisive-plan-status {
   margin-left: auto;
   color: var(--success);
-  font-size: 9px;
+  font-size: 12px;
 
   &.is-dirty {
     color: var(--warning);
@@ -118,7 +118,7 @@
   margin-left: auto;
   overflow: hidden;
   color: var(--danger);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -126,7 +126,7 @@
 
 #decisive-level2-count {
   color: var(--text-secondary);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 600;
 }
 

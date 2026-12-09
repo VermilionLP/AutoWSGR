@@ -18,7 +18,7 @@ import type {
 import { ApiClient } from '../../model/ApiClient';
 import { Logger } from '../../utils/Logger';
 import { showAlert, showConfirm } from '../../view/shared/DialogHelper';
-import { applyTheme } from '../../view/theme';
+import { applyTheme, DEFAULT_ACCENT_COLOR } from '../../view/theme';
 import {
   getSettingsGateway,
   type SettingsGateway,
@@ -119,8 +119,8 @@ export class SettingsController {
       onDisconnectAdb: () => void this.changeAdbConnection('disconnect'),
       onCheckAdb: () => void this.checkAdbDevices(),
       onResetAccent: () => {
-        configView.resetAccentColor('#0f7dff');
-        browserStorageStore.set('accentColor', '#0f7dff');
+        configView.resetAccentColor(DEFAULT_ACCENT_COLOR);
+        browserStorageStore.set('accentColor', DEFAULT_ACCENT_COLOR);
         applyTheme();
       },
       onThemeModeChange: (mode) => {

@@ -1,32 +1,48 @@
-  <!-- ═══ 顶部导航栏 ═══ -->
-  <nav class="nav-bar">
+  <!-- ═══ 左侧导航栏 ═══ -->
+  <nav class="nav-bar" aria-label="主导航">
     <div class="nav-primary">
-      <div class="nav-title">WSGR GUI <span class="nav-version" id="app-version"></span></div>
+      <div class="nav-brand">
+        <svg class="nav-logo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"></circle><path d="M12 7v14"></path><path d="M5 13a7 7 0 0 0 14 0"></path><path d="M8 10h8"></path></svg>
+        <div class="nav-title">AutoWSGR <span class="nav-version" id="app-version"></span></div>
+      </div>
       <div class="nav-tabs">
         <span class="nav-tab-indicator" aria-hidden="true"></span>
-        <button class="nav-tab active" data-page="main" title="总览（Ctrl+1）">总览</button>
-        <button class="nav-tab" data-page="plan" title="计划（Ctrl+2）">计划</button>
-        <button class="nav-tab" data-page="logs" title="日志（Ctrl+3）">日志<span class="nav-tab-badge" id="nav-log-badge" hidden></span></button>
-        <button class="nav-tab" data-page="config" title="设置（Ctrl+4）">设置</button>
+        <button class="nav-tab active" data-page="main" title="总览（Ctrl+1）">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>
+          <span class="nav-tab-label">总览</span>
+        </button>
+        <button class="nav-tab" data-page="plan" title="计划（Ctrl+2）">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"></path><path d="M9 4v14"></path><path d="M15 6v14"></path></svg>
+          <span class="nav-tab-label">计划</span>
+        </button>
+        <button class="nav-tab" data-page="logs" title="日志（Ctrl+3）">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13"></path><path d="M8 12h13"></path><path d="M8 18h13"></path><path d="M3 6h.01"></path><path d="M3 12h.01"></path><path d="M3 18h.01"></path></svg>
+          <span class="nav-tab-label">日志</span><span class="nav-tab-badge" id="nav-log-badge" hidden></span>
+        </button>
+        <button class="nav-tab" data-page="config" title="设置（Ctrl+4）">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10"></path><path d="M18 6h2"></path><circle cx="16" cy="6" r="2"></circle><path d="M4 12h4"></path><path d="M12 12h8"></path><circle cx="10" cy="12" r="2"></circle><path d="M4 18h12"></path><circle cx="18" cy="18" r="2"></circle></svg>
+          <span class="nav-tab-label">设置</span>
+        </button>
       </div>
     </div>
-    <div class="nav-task-state" id="nav-task-state" title="当前无运行任务">
-      <div class="nav-task-meta">
-        <span class="nav-task-name" id="nav-task-name">当前无任务</span>
-        <span class="nav-task-remaining" id="nav-task-remaining">剩余 0/0</span>
-      </div>
-      <div class="nav-task-progress" id="nav-task-progress" role="progressbar" aria-label="当前任务进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-        <span class="nav-task-progress-fill" id="nav-task-progress-fill"></span>
-      </div>
-    </div>
+
     <div class="nav-runtime">
-      <div class="nav-expedition" title="距离下次自动远征检查的时间">
-        <span class="nav-runtime-label">远征</span>
-        <span id="expedition-timer">--:--</span>
-      </div>
       <div class="nav-status" title="当前运行状态">
         <span class="status-indicator" id="status-dot"></span>
         <span id="status-text">未连接</span>
+      </div>
+      <div class="nav-task-state" id="nav-task-state" title="当前无运行任务">
+        <div class="nav-task-meta">
+          <span class="nav-task-name" id="nav-task-name">当前无任务</span>
+          <span class="nav-task-remaining" id="nav-task-remaining">剩余 0/0</span>
+        </div>
+        <div class="nav-task-progress" id="nav-task-progress" role="progressbar" aria-label="当前任务进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span class="nav-task-progress-fill" id="nav-task-progress-fill"></span>
+        </div>
+      </div>
+      <div class="nav-expedition" title="距离下次自动远征检查的时间">
+        <span class="nav-runtime-label">下次远征检查</span>
+        <span id="expedition-timer">--:--</span>
       </div>
     </div>
   </nav>

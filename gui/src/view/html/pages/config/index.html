@@ -1,20 +1,19 @@
     <!-- 配置页面 -->
     <section id="page-config" class="page">
-      <div class="config-navigation-row">
-        <div class="config-tabs" role="tablist" aria-label="设置分类">
-          <button class="config-tab active" type="button" data-config-tab="system">系统设置</button>
-          <button class="config-tab" type="button" data-config-tab="behavior">脚本行为</button>
-        </div>
-        <p class="config-tab-description" id="config-tab-description">管理运行环境、自动任务、日志和界面设置。</p>
+      <header class="page-header config-navigation-row">
+        <h1 class="page-title">设置</h1>
+        <span class="config-save-status" id="config-save-status" role="status">修改后自动保存</span>
         <div class="config-header-actions">
-          <input type="search" id="config-search" class="input input-sm config-search" placeholder="搜索设置" aria-label="搜索设置">
-          <span class="config-save-status" id="config-save-status" role="status">修改后自动保存</span>
-          <button class="btn btn-link" id="btn-open-config-dir">打开 AutoWSGR-GUI 根目录</button>
+          <input type="search" id="config-search" class="input config-search" placeholder="搜索设置，如“远征”“ADB”" aria-label="搜索设置">
+          <button class="btn btn-link" id="btn-open-config-dir">打开程序目录</button>
         </div>
-      </div>
+      </header>
 
-      <p class="config-search-empty" id="config-search-empty" hidden></p>
+      <!-- 分类目录：由 ConfigView 按各分组标题生成，点击跳到对应分组 -->
+      <nav class="config-section-nav" id="config-section-nav" aria-label="设置分类"></nav>
+
       <div class="config-list-panels">
+      <p class="config-search-empty" id="config-search-empty" hidden></p>
 <!-- @include system.html -->
 
 <!-- @include behavior.html -->

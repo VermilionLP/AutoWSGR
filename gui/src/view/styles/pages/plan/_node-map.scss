@@ -93,7 +93,7 @@
 }
 
 .map-node-selected .map-node-id {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .map-node-badge {
@@ -192,7 +192,7 @@
 
 .node-chip .node-id {
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 13px;
 }
 

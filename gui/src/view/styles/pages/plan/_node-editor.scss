@@ -18,7 +18,7 @@
 
 .node-editor .plan-task-hint,
 .node-editor .node-rules-textarea {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .node-editor .form-row {
@@ -32,7 +32,7 @@
   align-items: center;
   gap: 14px;
   color: var(--text);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -103,14 +103,14 @@
   align-items: center;
   gap: 8px;
   margin-bottom: 4px;
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
 .node-rules-heading > label {
   flex: 0 0 auto;
   color: var(--text);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -156,7 +156,7 @@
   align-items: center;
   gap: 10px;
   color: var(--text);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 26px;
   white-space: nowrap;
 }
@@ -173,7 +173,7 @@
 
 .node-enabled-switch {
   gap: 5px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .node-enabled-switch .config-switch-track {
@@ -228,7 +228,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 26px;
   text-overflow: ellipsis;
   white-space: nowrap;

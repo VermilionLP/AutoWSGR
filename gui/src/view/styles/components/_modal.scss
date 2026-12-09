@@ -79,7 +79,7 @@
   content: counter(setup-step);
   display: inline-flex; align-items: center; justify-content: center;
   width: 18px; height: 18px; border-radius: 50%;
-  background: var(--bg-inset); font-size: 11px;
+  background: var(--bg-inset); font-size: 12px;
 }
 .setup-step-label.active { color: var(--text-primary); border-bottom-color: var(--accent); }
 .setup-step-label.active::before { background: var(--accent); color: var(--accent-foreground); }

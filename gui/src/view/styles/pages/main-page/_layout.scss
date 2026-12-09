@@ -1,33 +1,74 @@
-/* ═══ 主页面双栏布局 ═══ */
+/* ═══ 总览页布局：标题 / 队列·编队·最近计划 / 任务列表·今日出征 ═══ */
 .main-layout {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
-  gap: 5px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(280px, 0.9fr);
+  grid-template-rows: auto minmax(220px, 40%) minmax(0, 1fr);
+  grid-template-areas:
+    "head head head"
+    "queue fleet recent"
+    "tasks tasks stats";
+  gap: 16px;
   height: calc(100vh - var(--nav-height) - var(--page-block-space));
 }
 
-.main-left {
-  flex: 1;
+.main-layout > .card {
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
+  margin-bottom: 0;
 }
 
-.main-right {
-  width: auto;
+.main-header { grid-area: head; }
+#task-area-card { grid-area: queue; overflow: hidden; display: flex; flex-direction: column; }
+.main-layout > .fleet-preview-card { grid-area: fleet; }
+.main-layout > .quick-launch-card { grid-area: recent; }
+.main-layout > .task-group-card { grid-area: tasks; }
+.main-layout > .daily-sortie-stats { grid-area: stats; }
+
+/* 页面标题：每页统一 22px 标题 + 13px 说明 */
+.page-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
   min-width: 0;
-  max-width: none;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
 }
 
-@media (max-width: 900px) {
+.page-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text);
+}
+
+.page-subtitle {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* 快捷键提示 */
+.kbd {
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.7;
+}
+
+/* 图标按语义着色 */
+.icon-accent { color: var(--accent-text); }
+.icon-info { color: var(--info); }
+.icon-success { color: var(--success); }
+.icon-warning { color: var(--warning); }
+
+@media (max-width: 1100px) {
   .main-layout {
-    grid-template-columns: minmax(0, 2fr) minmax(270px, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(200px, auto) minmax(200px, auto) minmax(320px, auto);
+    grid-template-areas:
+      "head head"
+      "queue fleet"
+      "recent stats"
+      "tasks tasks";
+    height: auto;
   }
 }
 
@@ -102,53 +143,23 @@
 .quick-launch-remove { padding-inline: 6px; color: var(--text-muted); }
 .quick-launch-empty { margin: 0; font-size: 12px; color: var(--text-muted); }
 
-/* ═══ 作战任务与舰队预览 ═══ */
-.battle-overview-grid {
-  --battle-overview-collapsed-height: 165px;
-  --battle-overview-expanded-height: 260px;
-
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: minmax(
-    var(--battle-overview-collapsed-height),
-    var(--battle-overview-expanded-height)
-  );
-  align-items: stretch;
-  gap: 5px;
-  flex: 0 0 auto;
-}
-
-.battle-overview-grid > .card {
-  min-width: 0;
-  margin-bottom: 0;
-  padding: 14px;
-}
-
-.battle-overview-grid > :is(#task-area-card, .fleet-preview-card) {
-  height: 100%;
-  min-height: 0;
-}
-
+/* ═══ 当前编队 ═══ */
 .fleet-preview-card {
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  padding: 8px !important;
 }
 
 .fleet-preview-card h3 {
   flex: 0 0 auto;
-  margin-bottom: 5px;
-  font-size: 14px;
-  text-align: center;
 }
 
 .current-fleet-stage {
   display: flex;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   min-height: 54px;
-  align-items: flex-start;
+  align-items: center;
 }
 
 .current-fleet-empty {
@@ -157,7 +168,7 @@
   align-items: center;
   justify-content: center;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 13px;
   text-align: center;
 }
 
@@ -225,7 +236,7 @@
   color: #fff;
   background: rgba(0, 0, 0, 0.72);
   border-radius: 3px;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
   text-align: center;
   text-overflow: ellipsis;
@@ -235,14 +246,10 @@
 /* ═══ 今日出征统计 ═══ */
 .daily-sortie-stats {
   display: flex;
-  flex: 1 1 auto;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
-  padding-top: 7px;
-  margin-top: 7px;
-  border-top: 1px solid var(--border);
+  overflow: auto;
 }
 
 .daily-sortie-heading {
@@ -251,28 +258,23 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 5px;
+  margin-bottom: 12px;
 }
 
-.daily-sortie-heading h4 {
-  color: var(--text-secondary);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+.daily-sortie-heading h3 {
+  margin: 0;
 }
 
 .daily-sortie-heading > span {
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
 .daily-sortie-summary {
-  display: flex;
-  flex: 0 0 auto;
-  flex-wrap: wrap;
-  align-items: stretch;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .daily-sortie-metric {
@@ -280,23 +282,25 @@
   flex: 1 0 max-content;
   width: auto;
   max-width: 100%;
-  min-width: max-content;
-  align-items: center;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
   justify-content: center;
-  gap: 4px;
-  padding: 4px 5px;
+  gap: 2px;
+  padding: 8px 10px;
   color: var(--text-secondary);
   background: var(--bg-inset);
   border: 1px solid transparent;
-  border-radius: 5px;
-  text-align: center;
+  border-radius: var(--radius-sm);
+  text-align: left;
 }
 
 .daily-sortie-metric > span {
   flex: 0 0 auto;
   overflow: hidden;
-  font-size: 9px;
-  line-height: 1.1;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -308,20 +312,25 @@
   gap: 2px;
   overflow: hidden;
   color: var(--text);
-  font-size: 11px;
+  font-size: 20px;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.daily-repair-metric {
+  grid-column: span 2;
+}
+
 .daily-repair-metric > strong {
-  font-size: 9px;
+  color: var(--text-muted);
+  font-size: 12px;
 }
 
 .daily-repair-metric b {
   color: var(--text);
-  font-size: 11px;
+  font-size: 20px;
 }
 
 .daily-ship-toggle {
@@ -351,19 +360,22 @@
   display: grid;
   flex: 0 0 auto;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 3px;
-  margin-top: 4px;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
 }
 
 .daily-grade-row > span {
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: 12px;
   text-align: center;
 }
 
 .daily-grade-row b {
-  color: var(--text-secondary);
-  font-size: 10px;
+  color: var(--text);
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -392,7 +404,7 @@
   box-shadow:
     0 0 5px color-mix(in srgb, #ff5c78 18%, transparent),
     0 0 8px color-mix(in srgb, #36c5f0 12%, transparent);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   text-align: center;
   animation: daily-drop-led-flow 4s linear infinite;
@@ -424,7 +436,7 @@
   flex: 0 0 auto;
   margin-bottom: 4px;
   color: var(--text-secondary);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   text-align: center;
 }
@@ -462,7 +474,7 @@
   align-items: center;
   gap: 3px;
   color: var(--text-secondary);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .daily-ship-drop-item span {
@@ -480,7 +492,7 @@
 .daily-ship-drop-empty {
   flex: 1 0 100%;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
   text-align: center;
 }
 
@@ -615,7 +627,7 @@
   font-size: 14px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--accent);
+  color: var(--accent-text);
   background: var(--accent-subtle);
   padding: 2px 10px;
   border-radius: var(--radius-pill);
@@ -623,13 +635,9 @@
 
 /* ═══ 空闲状态 ═══ */
 .idle-text {
-  color: var(--text-secondary);
+  color: var(--text-muted);
   margin-bottom: 16px;
-  text-align: center;
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 13px;
 }
 
 .empty-state {
@@ -658,7 +666,7 @@
 
 .hint-path {
   font-family: 'Consolas', 'Courier New', monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-secondary);
   word-break: break-all;
   user-select: all;
@@ -691,5 +699,4 @@
 .idle-actions {
   display: flex;
   gap: 10px;
-  justify-content: center;
 }

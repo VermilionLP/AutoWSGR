@@ -6,18 +6,12 @@
       var(--bg);
   }
 
-  .nav-bar,
   .card,
   .config-list-section,
   .status-card,
   .expedition-bar,
   .ops-toolbar {
     border-color: var(--border);
-  }
-
-  .nav-bar {
-    background: rgba(248, 250, 252, 0.92);
-    box-shadow: 0 2px 14px rgba(51, 65, 85, 0.08);
   }
 
   .modal,
@@ -42,14 +36,9 @@
     opacity: 0.62;
   }
 
-  .nav-tab.active,
   .config-tab.active {
     border: 1px solid var(--border);
     box-shadow: 0 1px 5px rgba(51, 65, 85, 0.12);
-  }
-
-  .nav-task-state {
-    box-shadow: 0 2px 8px rgba(51, 65, 85, 0.12);
   }
 
   .btn-primary,
@@ -59,7 +48,7 @@
   }
 
   #fleet-filter-count:not(:empty) {
-    color: var(--accent);
+    color: var(--accent-text);
     background: var(--bg-card-solid);
     box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.12);
   }

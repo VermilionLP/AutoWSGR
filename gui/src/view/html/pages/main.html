@@ -1,22 +1,25 @@
-    <!-- 主页面 -->
+    <!-- 总览页 -->
     <section id="page-main" class="page active">
       <div class="main-layout">
-        <!-- 左侧：状态 & 任务 -->
-        <div class="main-left">
-          <div class="battle-overview-grid">
-            <!-- 统一任务区域：空闲 / 队列 / 运行 合并 -->
+        <header class="page-header main-header">
+          <h1 class="page-title">总览</h1>
+          <p class="page-subtitle">执行队列、当前编队、最近计划和今日出征</p>
+        </header>
+
+        <!-- 执行队列：空闲 / 排队 / 运行 -->
             <div class="card" id="task-area-card">
               <div id="task-area-idle">
-                <p class="idle-text">当前无运行任务</p>
+                <h3>执行队列</h3>
+                <p class="idle-text">队列为空。从“最近计划”一键运行，或导入一个出征方案。</p>
                 <div class="idle-actions">
-                  <button class="btn btn-primary" id="btn-import-plan">导入战斗方案 (.yaml)</button>
+                  <button class="btn btn-primary" id="btn-import-plan"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>添加计划 <span class="kbd">Ctrl+K</span></button>
                 </div>
               </div>
               <div id="task-area-queue" style="display:none">
                 <div class="task-area-header">
                   <h3>执行队列</h3>
                   <div class="queue-actions">
-                    <button class="btn btn-primary btn-small" id="btn-start-queue">开始执行</button>
+                    <button class="btn btn-primary btn-small" id="btn-start-queue"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"></path></svg>开始执行</button>
                     <button class="btn btn-small" id="btn-clear-queue">清空队列</button>
                     <button class="btn btn-danger btn-small" id="btn-stop-task" style="display:none">停止</button>
                   </div>
@@ -24,12 +27,14 @@
                 <div class="task-queue-list" id="task-queue-list"></div>
               </div>
             </div>
-            <div
-              class="card fleet-preview-card"
-              id="current-fleet-preview-card"
-              aria-label="任务编队预览"
-            >
-              <h3>任务编队预览</h3>
+
+        <!-- 当前编队 -->
+        <div
+          class="card fleet-preview-card"
+          id="current-fleet-preview-card"
+          aria-label="当前编队"
+        >
+          <h3>当前编队</h3>
               <div class="current-fleet-stage">
                 <div
                   class="current-fleet-empty"
@@ -43,13 +48,65 @@
                   hidden
                 ></div>
               </div>
+        </div>
+
+        <!-- 最近计划 -->
+          <div class="card quick-launch-card">
+            <div class="quick-launch-header">
+              <h3>最近计划</h3>
+              <button class="btn btn-small" id="btn-quick-launch-more" type="button" title="从全部出征计划中选择并加入队列">更多计划…</button>
+            </div>
+            <div class="quick-launch-list" id="quick-launch-list"></div>
+          </div>
+
+          <!-- 任务组 -->
+          <div class="card task-group-card" id="task-group-card">
+            <div class="task-group-header">
+              <div class="task-group-heading">
+                <h3>任务列表</h3>
+                <span class="task-group-count" id="task-group-count">0 项</span>
+                <button class="btn btn-small ops-btn" id="btn-ops-expedition" title="收取所有已完成的远征"><svg class="icon icon-info" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20h20"></path><path d="M5 20l2-8h10l2 8"></path><path d="M12 4v8"></path></svg>收取远征</button>
+                <button class="btn btn-small ops-btn" id="btn-ops-reward" title="收取每日奖励"><svg class="icon icon-accent" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"></rect><path d="M12 8v13"></path><path d="M3 12h18"></path><path d="M12 8c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1"></path></svg>收取奖励</button>
+                <button class="btn btn-small ops-btn" id="btn-ops-build-collect" title="收取已完成的建造"><svg class="icon icon-success" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"></path></svg>收取建造</button>
+                <button class="btn btn-small ops-btn" id="btn-ops-cook" title="食堂烹饪"><svg class="icon icon-warning" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16a1 1 0 0 1 1 1 8 8 0 0 1-8 8h-2a8 8 0 0 1-8-8 1 1 0 0 1 1-1z"></path><path d="M8 7c0-1 1-1 1-2M12 7c0-1 1-1 1-2M16 7c0-1 1-1 1-2"></path></svg>食堂烹饪</button>
+                <button class="btn btn-small ops-btn" id="btn-ops-repair" title="浴室快速修理"><svg class="icon icon-info" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16v3a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"></path><path d="M6 12V5a2 2 0 0 1 4 0"></path></svg>浴室修理</button>
+                <button class="btn btn-small ops-btn" id="btn-ops-intensify" title="自动强化"><svg class="icon icon-accent" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8-4.3-4.1 5.9-.9z"></path></svg>自动强化</button>
+                <span class="ops-status" id="ops-status"></span>
+              </div>
+            </div>
+            <div class="task-group-toolbar">
+              <div class="task-group-actions">
+                <button class="btn btn-primary btn-small" id="btn-tg-add-managed-plan">加载计划</button>
+                <button class="btn btn-small" id="btn-tg-add-daily-plan">加载日常任务</button>
+                <button class="btn btn-small" id="btn-tg-load-all">全部加入队列</button>
+              </div>
+              <div class="task-list-management">
+                <span>列表管理：</span>
+                <input
+                  class="input input-sm"
+                  id="task-group-name"
+                  type="text"
+                  maxlength="60"
+                  placeholder="输入任务列表名称"
+                >
+                <button class="btn btn-small" id="btn-tg-new" type="button">新建</button>
+                <button class="btn btn-primary btn-small" id="btn-tg-save" type="button">保存</button>
+                <button class="btn btn-small" id="btn-tg-open-loader" type="button">队列管理</button>
+              </div>
+            </div>
+            <div class="task-group-items" id="task-group-items">
+              <p class="tg-empty">暂无任务，可通过「加载计划」或「加载日常任务」添加。</p>
+            </div>
+          </div>
+
+        <!-- 今日出征 -->
               <section
-                class="daily-sortie-stats"
+                class="card daily-sortie-stats"
                 id="daily-sortie-stats"
                 aria-label="今日出征统计"
               >
                 <div class="daily-sortie-heading">
-                  <h4>今日出征统计</h4>
+                  <h3>今日出征</h3>
                   <span>每日 00:00 清空</span>
                 </div>
                 <div class="daily-sortie-summary">
@@ -109,60 +166,5 @@
                   ></div>
                 </div>
               </section>
-            </div>
-          </div>
-
-          <!-- 任务组 -->
-          <div class="card task-group-card" id="task-group-card">
-            <div class="task-group-header">
-              <div class="task-group-heading">
-                <h3>任务列表</h3>
-                <span class="task-group-count" id="task-group-count">0 项</span>
-                <button class="btn btn-small ops-btn" id="btn-ops-expedition" title="收取所有已完成的远征">收取远征</button>
-                <button class="btn btn-small ops-btn" id="btn-ops-reward" title="收取每日奖励">收取奖励</button>
-                <button class="btn btn-small ops-btn" id="btn-ops-build-collect" title="收取已完成的建造">收取建造</button>
-                <button class="btn btn-small ops-btn" id="btn-ops-cook" title="食堂烹饪">食堂烹饪</button>
-                <button class="btn btn-small ops-btn" id="btn-ops-repair" title="浴室快速修理">浴室修理</button>
-                <button class="btn btn-small ops-btn" id="btn-ops-intensify" title="自动强化">自动强化</button>
-                <span class="ops-status" id="ops-status"></span>
-              </div>
-            </div>
-            <div class="task-group-toolbar">
-              <div class="task-group-actions">
-                <button class="btn btn-primary btn-small" id="btn-tg-add-managed-plan">加载计划</button>
-                <button class="btn btn-small" id="btn-tg-add-daily-plan">加载日常任务</button>
-                <button class="btn btn-small" id="btn-tg-load-all">全部加入队列</button>
-              </div>
-              <div class="task-list-management">
-                <span>列表管理：</span>
-                <input
-                  class="input input-sm"
-                  id="task-group-name"
-                  type="text"
-                  maxlength="60"
-                  placeholder="输入任务列表名称"
-                >
-                <button class="btn btn-small" id="btn-tg-new" type="button">新建</button>
-                <button class="btn btn-primary btn-small" id="btn-tg-save" type="button">保存</button>
-                <button class="btn btn-small" id="btn-tg-open-loader" type="button">队列管理</button>
-              </div>
-            </div>
-            <div class="task-group-items" id="task-group-items">
-              <p class="tg-empty">暂无任务，可通过「加载计划」或「加载日常任务」添加。</p>
-            </div>
-          </div>
-
-        </div>
-
-        <!-- 右侧：最近计划 -->
-        <div class="main-right">
-          <div class="card quick-launch-card">
-            <div class="quick-launch-header">
-              <h3>最近计划</h3>
-              <button class="btn btn-small" id="btn-quick-launch-more" type="button" title="从全部出征计划中选择并加入队列">更多计划…</button>
-            </div>
-            <div class="quick-launch-list" id="quick-launch-list"></div>
-          </div>
-        </div>
       </div>
     </section>

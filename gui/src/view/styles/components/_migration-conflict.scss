@@ -20,13 +20,13 @@
 .migration-conflict-heading p {
   margin: 3px 0 0;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 #migration-conflict-count {
   flex-shrink: 0;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .migration-conflict-warning {
@@ -39,7 +39,7 @@
   background: color-mix(in srgb, var(--danger-bg) 72%, transparent);
   border: 1px solid color-mix(in srgb, var(--danger) 24%, transparent);
   border-radius: var(--radius-sm);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .migration-conflict-warning strong {
@@ -127,7 +127,7 @@
   overflow: hidden;
   color: var(--text-muted);
   font-family: "Cascadia Code", "Consolas", monospace;
-  font-size: 9px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -136,7 +136,7 @@
   display: grid;
   gap: 1px;
   color: var(--warning, #9a6a13);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.35;
 }
 
@@ -146,7 +146,7 @@
   margin: 0;
   place-items: center;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .migration-conflict-dialog .modal-actions {
@@ -170,6 +170,6 @@
   .migration-conflict-transfer .btn {
     min-width: 52px;
     padding-inline: 4px;
-    font-size: 9px;
+    font-size: 12px;
   }
 }

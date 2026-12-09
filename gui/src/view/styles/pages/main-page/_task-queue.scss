@@ -3,7 +3,6 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 8px;
 }
 
 #task-area-queue {
@@ -17,46 +16,25 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 5px;
-  margin-bottom: 3px;
+  gap: 8px;
+  margin-bottom: 10px;
 }
 
 .task-area-header h3 {
   margin: 0;
-  font-size: 14px;
-  line-height: normal;
 }
 
 .task-area-header .queue-actions {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 6px;
+  margin-left: auto;
   padding: 0;
 }
 
-.task-area-header .queue-actions .btn {
-  height: 20px;
-  padding: 2px 6px;
-  border-radius: 5px;
-  font-size: 9px;
-  line-height: 1;
-}
-
 #btn-stop-task {
-  min-width: 58px;
-  padding-right: 9px;
-  padding-left: 9px;
-  border-color: #b85c5c;
-  background: #c96b6b;
-  font-size: 10px;
+  min-width: 64px;
   font-weight: 700;
-  box-shadow: 0 2px 5px rgb(185 92 92 / 18%);
-}
-
-#btn-stop-task:hover {
-  background: #b85c5c;
-  border-color: #a94f4f;
-  box-shadow: 0 2px 6px rgb(185 92 92 / 25%);
 }
 
 #btn-stop-task.is-stopping,
@@ -103,7 +81,7 @@
   align-items: stretch;
   padding: 4px 6px;
   border-radius: var(--radius-sm);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.2;
   transition: background 0.15s;
   cursor: grab;
@@ -152,7 +130,7 @@
 
 .task-queue-item .tq-priority {
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: 12px;
   padding: 1px 5px;
   background: var(--bg-inset);
   border-radius: var(--radius-pill);
@@ -171,7 +149,7 @@
   border-radius: 50%;
   color: var(--text-muted);
   cursor: pointer;
-  font-size: 10px;
+  font-size: 12px;
   transition: all 0.15s;
 }
 
@@ -190,14 +168,14 @@
 }
 
 .task-queue-item.tq-running .tq-name {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .tq-progress {
-  font-size: 9px;
+  font-size: 12px;
   font-family: "Cascadia Code", "Consolas", monospace;
   font-variant-numeric: tabular-nums;
-  color: var(--accent);
+  color: var(--accent-text);
   margin-left: 6px;
   font-weight: 600;
   flex-shrink: 0;
@@ -220,7 +198,7 @@
 
 /* 实时资源计数（后端出征面板 OCR） */
 .tq-acquisition {
-  font-size: 9px;
+  font-size: 12px;
   font-family: "Cascadia Code", "Consolas", monospace;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);

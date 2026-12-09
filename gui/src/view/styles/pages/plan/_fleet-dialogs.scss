@@ -23,7 +23,7 @@
     overflow: hidden;
     margin: 0;
     color: var(--text-secondary);
-    font-size: 11px;
+    font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -42,7 +42,7 @@
 
   > span {
     color: var(--text-secondary);
-    font-size: 10px;
+    font-size: 12px;
     white-space: nowrap;
   }
 }
@@ -50,8 +50,9 @@
 .fleet-team-loader-content {
   display: grid;
   grid-template-columns: minmax(190px, 0.8fr) minmax(300px, 1.2fr);
-  height: min(470px, calc(100vh - 230px));
-  min-height: 270px;
+  /* 字号统一到 12px 以上后，预览内容需要多一点高度。 */
+  height: min(500px, calc(100vh - 200px));
+  min-height: 300px;
   gap: 8px;
   margin-top: 8px;
 }
@@ -97,14 +98,14 @@
   strong {
     width: 100%;
     overflow: hidden;
-    font-size: 11px;
+    font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   span {
     color: var(--text-secondary);
-    font-size: 9px;
+    font-size: 12px;
   }
 }
 
@@ -135,7 +136,7 @@
   background: transparent;
   border: 1px solid;
   border-radius: var(--radius-pill);
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1;
 
   &.system {
@@ -179,7 +180,7 @@
   background: var(--bg-card-solid);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  font-size: 10px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -194,7 +195,7 @@
   background: var(--bg-card-solid);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .fleet-team-loader-sort-controls,
@@ -220,7 +221,7 @@
   background: var(--bg-inset);
   border: 0;
   border-radius: 0;
-  font-size: 9px;
+  font-size: 12px;
   cursor: pointer;
 
   + .fleet-team-loader-sort-option {
@@ -233,7 +234,7 @@
   }
 
   &.active {
-    color: var(--accent);
+    color: var(--accent-text);
     background: var(--accent-subtle);
   }
 }
@@ -274,7 +275,7 @@
   background: var(--bg-inset);
   border: 1px dashed var(--border);
   border-radius: 6px;
-  font-size: 10px;
+  font-size: 12px;
   text-align: center;
 }
 
@@ -282,7 +283,7 @@
   min-height: 0;
   margin: 5px 0 0;
   color: var(--warning);
-  font-size: 10px;
+  font-size: 12px;
 
   &:empty {
     display: none;
@@ -300,7 +301,7 @@
   > p {
     margin: 0 0 10px;
     color: var(--text-secondary);
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .modal-actions {
@@ -344,12 +345,12 @@
   }
 
   strong {
-    font-size: 11px;
+    font-size: 12px;
   }
 
   span {
     margin-top: 3px;
     color: var(--text-secondary);
-    font-size: 9px;
+    font-size: 12px;
   }
 }

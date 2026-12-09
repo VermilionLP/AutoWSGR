@@ -66,9 +66,7 @@ function element<T extends HTMLElement>(id: string): T {
 }
 
 export class ConfigView {
-  private configTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-config-tab]'));
-  private configPanels = Array.from(document.querySelectorAll<HTMLElement>('[data-config-panel]'));
-  private configTabDescription = document.getElementById('config-tab-description');
+  private sectionNavObserver: IntersectionObserver | null = null;
   private readonly automationView = new ConfigAutomationView();
   private readonly runtimeView = new ConfigRuntimeView();
 
@@ -155,10 +153,7 @@ export class ConfigView {
       '#cfg-intensify-target',
       { maxResults: 10 },
     );
-    for (const tab of this.configTabs) {
-      tab.addEventListener('click', () => this.showConfigTab(tab.dataset['configTab'] ?? 'system'));
-    }
-    this.showConfigTab('system');
+    this.buildSectionNav();
 
     this.accentColor.addEventListener('input', () => {
       this.accentLabel.textContent = this.accentColor.value;
@@ -200,6 +195,8 @@ export class ConfigView {
   }
 
   dispose(): void {
+    this.sectionNavObserver?.disconnect();
+    this.sectionNavObserver = null;
     this.intensifyShipAutocomplete.dispose();
   }
 
@@ -477,8 +474,7 @@ export class ConfigView {
   }
 
   /**
-   * 按名称和说明过滤设置项。搜索时显示所有分类的匹配项（展开折叠分组），
-   * 清空后恢复当前分类。
+   * 按名称和说明过滤设置项，并展开有匹配项的折叠分组；目录只保留有匹配项的分组。
    */
   applySearch(rawQuery: string): void {
     const query = rawQuery.trim().toLowerCase();
@@ -489,13 +485,12 @@ export class ConfigView {
     if (!query) {
       rows.forEach(row => row.classList.remove('is-search-hidden'));
       sections.forEach(section => section.classList.remove('is-search-hidden'));
-      const active = this.configTabs.find(tab => tab.classList.contains('active'))?.dataset['configTab'] ?? 'system';
-      this.showConfigTab(active);
+      document.querySelectorAll<HTMLElement>('#config-section-nav .config-section-link')
+        .forEach(link => link.removeAttribute('hidden'));
       const empty = document.getElementById('config-search-empty');
       if (empty) empty.hidden = true;
       return;
     }
-    for (const panel of this.configPanels) panel.hidden = false;
     let matches = 0;
     for (const section of sections) {
       const heading = section.querySelector('.config-section-heading')?.textContent?.toLowerCase() ?? '';
@@ -508,6 +503,8 @@ export class ConfigView {
         if (hit) visible += 1;
       }
       section.classList.toggle('is-search-hidden', visible === 0);
+      document.querySelector<HTMLElement>(`#config-section-nav [data-section="${section.id}"]`)
+        ?.toggleAttribute('hidden', visible === 0);
       if (visible > 0) section.classList.remove('is-collapsed');
       matches += visible;
     }
@@ -518,18 +515,50 @@ export class ConfigView {
     }
   }
 
-  private showConfigTab(tag: string): void {
-    const descriptions: Record<string, string> = {
-      system: '管理运行环境、自动任务、日志和界面设置。',
-      behavior: '管理操作延迟、OCR 识别和舰队相关行为。',
-    };
-    for (const tab of this.configTabs) {
-      const active = tab.dataset['configTab'] === tag;
-      tab.classList.toggle('active', active);
-      tab.setAttribute('aria-selected', String(active));
+  /**
+   * 左侧分类目录：每个设置分组一项，点击滚动到该分组（折叠的分组会展开），
+   * 滚动时高亮当前可见的分组。
+   */
+  private buildSectionNav(): void {
+    const nav = document.getElementById('config-section-nav');
+    const page = document.getElementById('page-config');
+    if (!nav || !page) return;
+    const sections = Array.from(page.querySelectorAll<HTMLElement>('.config-list-section'));
+    const links = sections.map((section, index) => {
+      if (!section.id) section.id = `config-section-${index + 1}`;
+      const title = section.querySelector('.config-section-heading h3')?.textContent?.trim() ?? `分组 ${index + 1}`;
+      const link = document.createElement('button');
+      link.type = 'button';
+      link.className = 'config-section-link';
+      link.textContent = title;
+      link.dataset['section'] = section.id;
+      link.addEventListener('click', () => {
+        section.classList.remove('is-collapsed');
+        section.querySelector('.config-collapse-toggle')?.setAttribute('aria-expanded', 'true');
+        section.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        this.highlightSection(section.id);
+      });
+      return link;
+    });
+    nav.replaceChildren(...links);
+    if (sections[0]) this.highlightSection(sections[0].id);
+    if (typeof IntersectionObserver === 'function') {
+      this.sectionNavObserver = new IntersectionObserver(entries => {
+        const visible = entries.filter(entry => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (visible) this.highlightSection((visible.target as HTMLElement).id);
+      }, { root: page, rootMargin: '0px 0px -70% 0px' });
+      sections.forEach(section => this.sectionNavObserver?.observe(section));
     }
-    for (const panel of this.configPanels) panel.hidden = panel.dataset['configPanel'] !== tag;
-    if (this.configTabDescription) this.configTabDescription.textContent = descriptions[tag] ?? '';
+  }
+
+  private highlightSection(sectionId: string): void {
+    document.querySelectorAll<HTMLElement>('#config-section-nav .config-section-link').forEach(link => {
+      const active = link.dataset['section'] === sectionId;
+      link.classList.toggle('active', active);
+      if (active) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
+    });
   }
 
   private updateDebugAdvancedVisibility(): void {

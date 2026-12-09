@@ -7,35 +7,51 @@
   <link rel="stylesheet" href="styles/styles.css">
 </head>
 <body>
-  <!-- ═══ 顶部导航栏 ═══ -->
-  <nav class="nav-bar">
+  <!-- ═══ 左侧导航栏 ═══ -->
+  <nav class="nav-bar" aria-label="主导航">
     <div class="nav-primary">
-      <div class="nav-title">WSGR GUI <span class="nav-version" id="app-version"></span></div>
+      <div class="nav-brand">
+        <svg class="nav-logo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"></circle><path d="M12 7v14"></path><path d="M5 13a7 7 0 0 0 14 0"></path><path d="M8 10h8"></path></svg>
+        <div class="nav-title">AutoWSGR <span class="nav-version" id="app-version"></span></div>
+      </div>
       <div class="nav-tabs">
         <span class="nav-tab-indicator" aria-hidden="true"></span>
-        <button class="nav-tab active" data-page="main" title="总览（Ctrl+1）">总览</button>
-        <button class="nav-tab" data-page="plan" title="计划（Ctrl+2）">计划</button>
-        <button class="nav-tab" data-page="logs" title="日志（Ctrl+3）">日志<span class="nav-tab-badge" id="nav-log-badge" hidden></span></button>
-        <button class="nav-tab" data-page="config" title="设置（Ctrl+4）">设置</button>
+        <button class="nav-tab active" data-page="main" title="总览（Ctrl+1）">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>
+          <span class="nav-tab-label">总览</span>
+        </button>
+        <button class="nav-tab" data-page="plan" title="计划（Ctrl+2）">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"></path><path d="M9 4v14"></path><path d="M15 6v14"></path></svg>
+          <span class="nav-tab-label">计划</span>
+        </button>
+        <button class="nav-tab" data-page="logs" title="日志（Ctrl+3）">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13"></path><path d="M8 12h13"></path><path d="M8 18h13"></path><path d="M3 6h.01"></path><path d="M3 12h.01"></path><path d="M3 18h.01"></path></svg>
+          <span class="nav-tab-label">日志</span><span class="nav-tab-badge" id="nav-log-badge" hidden></span>
+        </button>
+        <button class="nav-tab" data-page="config" title="设置（Ctrl+4）">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10"></path><path d="M18 6h2"></path><circle cx="16" cy="6" r="2"></circle><path d="M4 12h4"></path><path d="M12 12h8"></path><circle cx="10" cy="12" r="2"></circle><path d="M4 18h12"></path><circle cx="18" cy="18" r="2"></circle></svg>
+          <span class="nav-tab-label">设置</span>
+        </button>
       </div>
     </div>
-    <div class="nav-task-state" id="nav-task-state" title="当前无运行任务">
-      <div class="nav-task-meta">
-        <span class="nav-task-name" id="nav-task-name">当前无任务</span>
-        <span class="nav-task-remaining" id="nav-task-remaining">剩余 0/0</span>
-      </div>
-      <div class="nav-task-progress" id="nav-task-progress" role="progressbar" aria-label="当前任务进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-        <span class="nav-task-progress-fill" id="nav-task-progress-fill"></span>
-      </div>
-    </div>
+
     <div class="nav-runtime">
-      <div class="nav-expedition" title="距离下次自动远征检查的时间">
-        <span class="nav-runtime-label">远征</span>
-        <span id="expedition-timer">--:--</span>
-      </div>
       <div class="nav-status" title="当前运行状态">
         <span class="status-indicator" id="status-dot"></span>
         <span id="status-text">未连接</span>
+      </div>
+      <div class="nav-task-state" id="nav-task-state" title="当前无运行任务">
+        <div class="nav-task-meta">
+          <span class="nav-task-name" id="nav-task-name">当前无任务</span>
+          <span class="nav-task-remaining" id="nav-task-remaining">剩余 0/0</span>
+        </div>
+        <div class="nav-task-progress" id="nav-task-progress" role="progressbar" aria-label="当前任务进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span class="nav-task-progress-fill" id="nav-task-progress-fill"></span>
+        </div>
+      </div>
+      <div class="nav-expedition" title="距离下次自动远征检查的时间">
+        <span class="nav-runtime-label">下次远征检查</span>
+        <span id="expedition-timer">--:--</span>
       </div>
     </div>
   </nav>
@@ -43,25 +59,28 @@
   <!-- ═══ 页面容器 ═══ -->
   <main class="page-container">
 
-    <!-- 主页面 -->
+    <!-- 总览页 -->
     <section id="page-main" class="page active">
       <div class="main-layout">
-        <!-- 左侧：状态 & 任务 -->
-        <div class="main-left">
-          <div class="battle-overview-grid">
-            <!-- 统一任务区域：空闲 / 队列 / 运行 合并 -->
+        <header class="page-header main-header">
+          <h1 class="page-title">总览</h1>
+          <p class="page-subtitle">执行队列、当前编队、最近计划和今日出征</p>
+        </header>
+
+        <!-- 执行队列：空闲 / 排队 / 运行 -->
             <div class="card" id="task-area-card">
               <div id="task-area-idle">
-                <p class="idle-text">当前无运行任务</p>
+                <h3>执行队列</h3>
+                <p class="idle-text">队列为空。从“最近计划”一键运行，或导入一个出征方案。</p>
                 <div class="idle-actions">
-                  <button class="btn btn-primary" id="btn-import-plan">导入战斗方案 (.yaml)</button>
+                  <button class="btn btn-primary" id="btn-import-plan"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>添加计划 <span class="kbd">Ctrl+K</span></button>
                 </div>
               </div>
               <div id="task-area-queue" style="display:none">
                 <div class="task-area-header">
                   <h3>执行队列</h3>
                   <div class="queue-actions">
-                    <button class="btn btn-primary btn-small" id="btn-start-queue">开始执行</button>
+                    <button class="btn btn-primary btn-small" id="btn-start-queue"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"></path></svg>开始执行</button>
                     <button class="btn btn-small" id="btn-clear-queue">清空队列</button>
                     <button class="btn btn-danger btn-small" id="btn-stop-task" style="display:none">停止</button>
                   </div>
@@ -69,12 +88,14 @@
                 <div class="task-queue-list" id="task-queue-list"></div>
               </div>
             </div>
-            <div
-              class="card fleet-preview-card"
-              id="current-fleet-preview-card"
-              aria-label="任务编队预览"
-            >
-              <h3>任务编队预览</h3>
+
+        <!-- 当前编队 -->
+        <div
+          class="card fleet-preview-card"
+          id="current-fleet-preview-card"
+          aria-label="当前编队"
+        >
+          <h3>当前编队</h3>
               <div class="current-fleet-stage">
                 <div
                   class="current-fleet-empty"
@@ -88,13 +109,65 @@
                   hidden
                 ></div>
               </div>
+        </div>
+
+        <!-- 最近计划 -->
+          <div class="card quick-launch-card">
+            <div class="quick-launch-header">
+              <h3>最近计划</h3>
+              <button class="btn btn-small" id="btn-quick-launch-more" type="button" title="从全部出征计划中选择并加入队列">更多计划…</button>
+            </div>
+            <div class="quick-launch-list" id="quick-launch-list"></div>
+          </div>
+
+          <!-- 任务组 -->
+          <div class="card task-group-card" id="task-group-card">
+            <div class="task-group-header">
+              <div class="task-group-heading">
+                <h3>任务列表</h3>
+                <span class="task-group-count" id="task-group-count">0 项</span>
+                <button class="btn btn-small ops-btn" id="btn-ops-expedition" title="收取所有已完成的远征"><svg class="icon icon-info" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20h20"></path><path d="M5 20l2-8h10l2 8"></path><path d="M12 4v8"></path></svg>收取远征</button>
+                <button class="btn btn-small ops-btn" id="btn-ops-reward" title="收取每日奖励"><svg class="icon icon-accent" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"></rect><path d="M12 8v13"></path><path d="M3 12h18"></path><path d="M12 8c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1"></path></svg>收取奖励</button>
+                <button class="btn btn-small ops-btn" id="btn-ops-build-collect" title="收取已完成的建造"><svg class="icon icon-success" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"></path></svg>收取建造</button>
+                <button class="btn btn-small ops-btn" id="btn-ops-cook" title="食堂烹饪"><svg class="icon icon-warning" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16a1 1 0 0 1 1 1 8 8 0 0 1-8 8h-2a8 8 0 0 1-8-8 1 1 0 0 1 1-1z"></path><path d="M8 7c0-1 1-1 1-2M12 7c0-1 1-1 1-2M16 7c0-1 1-1 1-2"></path></svg>食堂烹饪</button>
+                <button class="btn btn-small ops-btn" id="btn-ops-repair" title="浴室快速修理"><svg class="icon icon-info" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16v3a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"></path><path d="M6 12V5a2 2 0 0 1 4 0"></path></svg>浴室修理</button>
+                <button class="btn btn-small ops-btn" id="btn-ops-intensify" title="自动强化"><svg class="icon icon-accent" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8-4.3-4.1 5.9-.9z"></path></svg>自动强化</button>
+                <span class="ops-status" id="ops-status"></span>
+              </div>
+            </div>
+            <div class="task-group-toolbar">
+              <div class="task-group-actions">
+                <button class="btn btn-primary btn-small" id="btn-tg-add-managed-plan">加载计划</button>
+                <button class="btn btn-small" id="btn-tg-add-daily-plan">加载日常任务</button>
+                <button class="btn btn-small" id="btn-tg-load-all">全部加入队列</button>
+              </div>
+              <div class="task-list-management">
+                <span>列表管理：</span>
+                <input
+                  class="input input-sm"
+                  id="task-group-name"
+                  type="text"
+                  maxlength="60"
+                  placeholder="输入任务列表名称"
+                >
+                <button class="btn btn-small" id="btn-tg-new" type="button">新建</button>
+                <button class="btn btn-primary btn-small" id="btn-tg-save" type="button">保存</button>
+                <button class="btn btn-small" id="btn-tg-open-loader" type="button">队列管理</button>
+              </div>
+            </div>
+            <div class="task-group-items" id="task-group-items">
+              <p class="tg-empty">暂无任务，可通过「加载计划」或「加载日常任务」添加。</p>
+            </div>
+          </div>
+
+        <!-- 今日出征 -->
               <section
-                class="daily-sortie-stats"
+                class="card daily-sortie-stats"
                 id="daily-sortie-stats"
                 aria-label="今日出征统计"
               >
                 <div class="daily-sortie-heading">
-                  <h4>今日出征统计</h4>
+                  <h3>今日出征</h3>
                   <span>每日 00:00 清空</span>
                 </div>
                 <div class="daily-sortie-summary">
@@ -154,69 +227,13 @@
                   ></div>
                 </div>
               </section>
-            </div>
-          </div>
-
-          <!-- 任务组 -->
-          <div class="card task-group-card" id="task-group-card">
-            <div class="task-group-header">
-              <div class="task-group-heading">
-                <h3>任务列表</h3>
-                <span class="task-group-count" id="task-group-count">0 项</span>
-                <button class="btn btn-small ops-btn" id="btn-ops-expedition" title="收取所有已完成的远征">收取远征</button>
-                <button class="btn btn-small ops-btn" id="btn-ops-reward" title="收取每日奖励">收取奖励</button>
-                <button class="btn btn-small ops-btn" id="btn-ops-build-collect" title="收取已完成的建造">收取建造</button>
-                <button class="btn btn-small ops-btn" id="btn-ops-cook" title="食堂烹饪">食堂烹饪</button>
-                <button class="btn btn-small ops-btn" id="btn-ops-repair" title="浴室快速修理">浴室修理</button>
-                <button class="btn btn-small ops-btn" id="btn-ops-intensify" title="自动强化">自动强化</button>
-                <span class="ops-status" id="ops-status"></span>
-              </div>
-            </div>
-            <div class="task-group-toolbar">
-              <div class="task-group-actions">
-                <button class="btn btn-primary btn-small" id="btn-tg-add-managed-plan">加载计划</button>
-                <button class="btn btn-small" id="btn-tg-add-daily-plan">加载日常任务</button>
-                <button class="btn btn-small" id="btn-tg-load-all">全部加入队列</button>
-              </div>
-              <div class="task-list-management">
-                <span>列表管理：</span>
-                <input
-                  class="input input-sm"
-                  id="task-group-name"
-                  type="text"
-                  maxlength="60"
-                  placeholder="输入任务列表名称"
-                >
-                <button class="btn btn-small" id="btn-tg-new" type="button">新建</button>
-                <button class="btn btn-primary btn-small" id="btn-tg-save" type="button">保存</button>
-                <button class="btn btn-small" id="btn-tg-open-loader" type="button">队列管理</button>
-              </div>
-            </div>
-            <div class="task-group-items" id="task-group-items">
-              <p class="tg-empty">暂无任务，可通过「加载计划」或「加载日常任务」添加。</p>
-            </div>
-          </div>
-
-        </div>
-
-        <!-- 右侧：最近计划 -->
-        <div class="main-right">
-          <div class="card quick-launch-card">
-            <div class="quick-launch-header">
-              <h3>最近计划</h3>
-              <button class="btn btn-small" id="btn-quick-launch-more" type="button" title="从全部出征计划中选择并加入队列">更多计划…</button>
-            </div>
-            <div class="quick-launch-list" id="quick-launch-list"></div>
-          </div>
-        </div>
       </div>
     </section>
 
     <section id="page-logs" class="page">
       <div class="logs-layout">
-          <div class="card log-card">
-            <div class="log-header">
-              <h3>运行日志</h3>
+        <header class="page-header logs-header">
+          <h1 class="page-title">日志</h1>
               <div class="log-filters" id="log-filters">
                 <button class="log-filter-btn active" data-level="debug" title="调试">
                   <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M4.5 1a.5.5 0 0 0-.5.5v1.02a4.5 4.5 0 0 0-1.87 1.16L.94 2.94a.5.5 0 1 0-.38.92l1.2.5A4.5 4.5 0 0 0 1.5 5.5H.5a.5.5 0 0 0 0 1h1.05a4.5 4.5 0 0 0 .55 1.53l-1.16.48a.5.5 0 1 0 .38.92l1.19-.49a4.5 4.5 0 0 0 1.99 1.56v.5a.5.5 0 0 0 1 0v-.16A4.5 4.5 0 0 0 8 11.5a4.5 4.5 0 0 0 2-.44v.44a.5.5 0 0 0 1 0v-.78a4.5 4.5 0 0 0 1.69-1.28l1.19.49a.5.5 0 1 0 .38-.92l-1.16-.48A4.5 4.5 0 0 0 13.5 7h.5a.5.5 0 0 0 0-1h-1a4.5 4.5 0 0 0-.26-1.14l1.2-.5a.5.5 0 1 0-.38-.92l-1.19.74A4.5 4.5 0 0 0 11 2.52V1.5a.5.5 0 0 0-1 0v.68A4.5 4.5 0 0 0 8 1.5a4.5 4.5 0 0 0-2 .68V1.5a.5.5 0 0 0-.5-.5zM8 3a3.5 3.5 0 0 1 3.5 3.5v1A3.5 3.5 0 0 1 8 11a3.5 3.5 0 0 1-3.5-3.5v-1A3.5 3.5 0 0 1 8 3z"/></svg>
@@ -239,7 +256,8 @@
                   <span class="log-filter-count" id="log-count-error">0</span>
                 </button>
               </div>
-            </div>
+        </header>
+          <div class="card log-card">
             <div class="log-container" id="log-container"></div>
           </div>
       </div>
@@ -247,12 +265,15 @@
 
     <!-- 计划页面 -->
     <section id="page-plan" class="page">
+      <header class="page-header plan-page-header">
+        <h1 class="page-title">计划</h1>
       <div class="plan-subtabs" role="tablist" aria-label="计划分类">
         <button class="plan-subtab active" type="button" data-plan-tab="fleet">舰队规划</button>
         <button class="plan-subtab" type="button" data-plan-tab="scheme">出征规划</button>
         <button class="plan-subtab" type="button" data-plan-tab="decisive">决战计划（旧）</button>
         <button class="plan-subtab" type="button" data-plan-tab="manage">计划管理</button>
       </div>
+      </header>
 
       <div class="plan-tab-panel active" data-plan-panel="fleet">
         <div class="fleet-planner-layout">
@@ -1147,21 +1168,20 @@
 
     <!-- 配置页面 -->
     <section id="page-config" class="page">
-      <div class="config-navigation-row">
-        <div class="config-tabs" role="tablist" aria-label="设置分类">
-          <button class="config-tab active" type="button" data-config-tab="system">系统设置</button>
-          <button class="config-tab" type="button" data-config-tab="behavior">脚本行为</button>
-        </div>
-        <p class="config-tab-description" id="config-tab-description">管理运行环境、自动任务、日志和界面设置。</p>
+      <header class="page-header config-navigation-row">
+        <h1 class="page-title">设置</h1>
+        <span class="config-save-status" id="config-save-status" role="status">修改后自动保存</span>
         <div class="config-header-actions">
-          <input type="search" id="config-search" class="input input-sm config-search" placeholder="搜索设置" aria-label="搜索设置">
-          <span class="config-save-status" id="config-save-status" role="status">修改后自动保存</span>
-          <button class="btn btn-link" id="btn-open-config-dir">打开 AutoWSGR-GUI 根目录</button>
+          <input type="search" id="config-search" class="input config-search" placeholder="搜索设置，如“远征”“ADB”" aria-label="搜索设置">
+          <button class="btn btn-link" id="btn-open-config-dir">打开程序目录</button>
         </div>
-      </div>
+      </header>
 
-      <p class="config-search-empty" id="config-search-empty" hidden></p>
+      <!-- 分类目录：由 ConfigView 按各分组标题生成，点击跳到对应分组 -->
+      <nav class="config-section-nav" id="config-section-nav" aria-label="设置分类"></nav>
+
       <div class="config-list-panels">
+      <p class="config-search-empty" id="config-search-empty" hidden></p>
         <div class="config-list-panel" data-config-panel="system">
           <section class="config-list-section">
             <div class="config-section-heading">
@@ -1456,8 +1476,8 @@
                       <option value="light">亮色（柔和）</option>
                       <option value="system">跟随系统</option>
                     </select>
-                    <input type="color" id="cfg-accent-color" value="#0f7dff" class="color-picker">
-                    <span id="cfg-accent-label" class="accent-label">#0f7dff</span>
+                    <input type="color" id="cfg-accent-color" value="#e7b64c" class="color-picker">
+                    <span id="cfg-accent-label" class="accent-label">#e7b64c</span>
                     <button class="btn btn-small" id="btn-reset-accent">重置</button>
                   </div>
                 </div>
@@ -1471,7 +1491,7 @@
           </div>
         </div>
 
-        <div class="config-list-panel" data-config-panel="behavior" hidden>
+        <div class="config-list-panel" data-config-panel="behavior">
           <section class="config-list-section">
             <div class="config-section-heading">
               <h3>全局延迟</h3>

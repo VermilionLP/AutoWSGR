@@ -107,7 +107,7 @@
   font-size: 14px;
 }
 .template-type-inner small {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-muted);
 }
 .template-type-card input[type="radio"]:checked + .template-type-inner {
@@ -215,7 +215,7 @@
   text-overflow: ellipsis;
 }
 .tpl-item-type {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-muted);
 }
 .tpl-item-actions {
@@ -263,7 +263,7 @@
 
 /* 内置模板标识 */
 .tpl-builtin-badge {
-  font-size: 10px;
+  font-size: 12px;
   padding: 1px 5px;
   border-radius: 3px;
   background: var(--accent);
@@ -302,5 +302,5 @@
   flex-shrink: 0;
   width: 20px;
   text-align: center;
-  color: var(--accent);
+  color: var(--accent-text);
 }
