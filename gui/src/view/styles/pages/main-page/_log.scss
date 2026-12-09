@@ -136,17 +136,8 @@
   border-radius: var(--radius);
   box-shadow: var(--shadow-card);
 }
-.ops-btn {
-  font-size: 12px !important;
-  padding: 3px 10px !important;
-  border-radius: 12px !important;
-  white-space: nowrap;
-}
-.ops-btn:disabled {
-  opacity: 0.45;
-}
+.ops-btn { white-space: nowrap; }
 .ops-status {
-  margin-left: auto;
   font-size: 12px;
   color: var(--text-muted);
   white-space: nowrap;

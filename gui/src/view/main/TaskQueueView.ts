@@ -82,10 +82,12 @@ export class TaskQueueView {
       'click',
       () => this.onClearQueue?.(),
     );
-    document.getElementById('btn-import-plan')?.addEventListener(
-      'click',
-      () => this.onImportPlan?.(),
-    );
+    for (const id of ['btn-import-plan', 'btn-queue-add-plan']) {
+      document.getElementById(id)?.addEventListener(
+        'click',
+        () => this.onImportPlan?.(),
+      );
+    }
     document.getElementById('btn-start-queue')?.addEventListener(
       'click',
       () => this.onStartQueue?.(),
@@ -123,6 +125,8 @@ export class TaskQueueView {
     if (hasQueue) {
       this.taskAreaIdle.style.display = 'none';
       this.taskAreaQueue.style.display = '';
+      const countEl = document.getElementById('task-queue-count');
+      if (countEl) countEl.textContent = `${vo.taskQueue.length} 项`;
 
       this.taskQueueList.innerHTML = '';
       const hasRunning = vo.runningTaskId != null;
@@ -278,12 +282,18 @@ export class TaskQueueView {
         stopBtn.disabled = isStopping;
         stopBtn.classList.toggle('is-stopping', isStopping);
         stopBtn.setAttribute('aria-busy', String(isStopping));
-        stopBtn.textContent = isStopping ? '停止中' : '停止任务';
+        const label = stopBtn.querySelector('.btn-label') ?? stopBtn;
+        label.textContent = isStopping ? '停止中' : '停止任务';
       }
       if (clearBtn) clearBtn.style.display = isRunningOrStopping ? 'none' : '';
     } else {
       this.taskAreaIdle.style.display = '';
       this.taskAreaQueue.style.display = 'none';
+      // 开始 / 停止按钮在页面标题栏里，队列清空后一并隐藏。
+      const startBtn = document.getElementById('btn-start-queue');
+      const stopBtn = document.getElementById('btn-stop-task');
+      if (startBtn) startBtn.style.display = 'none';
+      if (stopBtn) stopBtn.style.display = 'none';
     }
     restoreScrollPosition(this.taskQueueList, scrollPosition);
   }

@@ -13,12 +13,14 @@ import {
   type OperationName,
 } from './StatusBar';
 import { FleetPreviewView } from './FleetPreviewView';
+import { CurrentTaskView } from './CurrentTaskView';
 
 export class MainView {
   private logView: LogView;
   private taskQueueView: TaskQueueView;
   private statusBar: StatusBar;
   private fleetPreviewView: FleetPreviewView;
+  private currentTaskView: CurrentTaskView;
   private beforeUnloadHandler?: () => void;
 
   constructor() {
@@ -26,6 +28,7 @@ export class MainView {
     this.taskQueueView = new TaskQueueView();
     this.statusBar = new StatusBar();
     this.fleetPreviewView = new FleetPreviewView();
+    this.currentTaskView = new CurrentTaskView();
     window.addEventListener('beforeunload', () => {
       this.beforeUnloadHandler?.();
     });
@@ -71,6 +74,7 @@ export class MainView {
   render(vo: MainViewObject): void {
     this.statusBar.render(vo);
     this.taskQueueView.render(vo);
+    this.currentTaskView.render(vo);
     this.fleetPreviewView.render(
       vo.currentFleet,
       vo.currentTask !== null,
@@ -80,6 +84,7 @@ export class MainView {
 
   appendLog(entry: LogEntryVO): void {
     this.logView.appendLog(entry);
+    this.currentTaskView.appendLog(entry);
   }
 
   beginTaskLogGroup(taskId: string, title: string): void {
