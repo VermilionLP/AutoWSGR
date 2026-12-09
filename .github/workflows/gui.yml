@@ -12,6 +12,7 @@ on:
       - 'autowsgr/**'
       - 'pyproject.toml'
       - 'uv.lock'
+      - 'contracts/**'
       - '.github/workflows/gui.yml'
   pull_request:
     paths:
@@ -19,6 +20,7 @@ on:
       - 'autowsgr/**'
       - 'pyproject.toml'
       - 'uv.lock'
+      - 'contracts/**'
       - '.github/workflows/gui.yml'
   workflow_dispatch:
 
@@ -58,6 +60,9 @@ jobs:
 
       - name: Check map resources match backend data
         run: npm run check:maps
+
+      - name: Check generated API types match contracts/openapi.json
+        run: npm run check:api-types
 
       - name: Test scheduler domain
         run: node scripts/tests/test-scheduler-domain.mjs
