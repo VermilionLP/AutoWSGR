@@ -419,6 +419,10 @@ class DecisiveMapController:
             screen = self._ctrl.screenshot()
         return _fleet_ocr.detect_last_offer_name(self._ocr, screen)
 
+    def read_fleet_score(self) -> int | None:
+        """截图读取战备舰队界面当前可用分数 (购买后核对扣分用)。"""
+        return _fleet_ocr.read_fleet_score(self._ocr, self._ctrl.screenshot())
+
     def buy_fleet_option(self, click_position: tuple[float, float]) -> None:
         """点击购买一个舰船/技能卡。"""
         self._ctrl.click(*click_position)

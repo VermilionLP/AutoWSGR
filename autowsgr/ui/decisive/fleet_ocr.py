@@ -76,6 +76,17 @@ def _prepare_name_roi(image: np.ndarray) -> np.ndarray:
     return cv2.cvtColor(enhanced, cv2.COLOR_LAB2RGB)
 
 
+def read_fleet_score(ocr: OCREngine, screen: np.ndarray) -> int | None:
+    """只读取战备舰队界面右上角的可用分数；识别失败返回 ``None``。"""
+    res_roi = ROI(
+        x1=RESOURCE_AREA[0][0],
+        y1=RESOURCE_AREA[1][1],
+        x2=RESOURCE_AREA[1][0],
+        y2=RESOURCE_AREA[0][1],
+    )
+    return ocr.recognize_number(_prepare_text_roi(res_roi.crop(screen)))
+
+
 def recognize_fleet_options(
     ocr: OCREngine,
     screen: np.ndarray,
