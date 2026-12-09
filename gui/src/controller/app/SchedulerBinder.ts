@@ -7,6 +7,7 @@
 import type {
   Scheduler,
   SchedulerStatus,
+  SchedulerTask,
 } from '../../model/scheduler';
 import type { ApiClient } from '../../model/ApiClient';
 import { Logger } from '../../utils/Logger';
@@ -22,9 +23,21 @@ export interface SchedulerBinderHost {
   refreshNormalFightRemaining(): void;
   updateOpsAvailability(connected: boolean): void;
   updateExpeditionTimer(text: string): void;
+  beginTaskLogGroup(taskId: string, title: string): void;
+  endTaskLogGroup(taskId: string, success: boolean): void;
+}
+
+/** 任务轮次日志分组的标题，例如“任务：自动出征·8-5（第 2/5 轮）”。 */
+export function taskLogGroupTitle(task: SchedulerTask): string {
+  if (task.unlimited || task.totalTimes <= 1) return `任务：${task.name}`;
+  const round = Math.min(task.totalTimes, task.totalTimes - task.remainingTimes + 1);
+  return `任务：${task.name}（第 ${round}/${task.totalTimes} 轮）`;
 }
 
 export class SchedulerBinder {
+  /** 当前日志分组对应的物理任务（一轮）。 */
+  private loggedTaskId: string | null = null;
+
   constructor(
     private readonly host: SchedulerBinderHost,
     private readonly runtime = new SchedulerRuntimeTracker(
@@ -61,8 +74,12 @@ export class SchedulerBinder {
         this.host.renderMain();
       },
 
-      onTaskCompleted: () => {
+      onTaskCompleted: (taskId, success) => {
         this.runtime.reset();
+        if (this.loggedTaskId === taskId) {
+          this.host.endTaskLogGroup(taskId, success);
+          this.loggedTaskId = null;
+        }
         this.host.renderMain();
       },
 
@@ -85,6 +102,7 @@ export class SchedulerBinder {
       },
 
       onQueueChange: () => {
+        this.syncTaskLogGroup();
         this.host.renderMain();
       },
 
@@ -116,6 +134,14 @@ export class SchedulerBinder {
         );
       },
     });
+  }
+
+  /** 当前运行的轮次变化时开始新的日志分组（结束由 onTaskCompleted 负责）。 */
+  private syncTaskLogGroup(): void {
+    const running = this.host.scheduler.currentRunningTask;
+    if (!running || running.id === this.loggedTaskId) return;
+    this.loggedTaskId = running.id;
+    this.host.beginTaskLogGroup(running.id, taskLogGroupTitle(running));
   }
 
   /** 处理后端 stdout 日志，作为运行状态（演习进度、掉落统计等）的来源。 */

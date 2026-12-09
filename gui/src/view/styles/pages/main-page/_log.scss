@@ -235,3 +235,31 @@
   gap: 6px;
   margin-top: 4px;
 }
+
+/* 按任务轮次分组的日志 */
+.log-group {
+  margin: 4px 0;
+  border-left: 2px solid var(--border);
+  padding-left: 6px;
+
+  &.running { border-left-color: var(--accent); }
+  &.failed { border-left-color: #ef4444; }
+}
+.log-group-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-secondary);
+  list-style: none;
+  padding: 2px 0;
+
+  &::-webkit-details-marker { display: none; }
+  &::before { content: '▸'; transition: transform 0.15s; }
+}
+.log-group[open] > .log-group-summary::before { transform: rotate(90deg); }
+.log-group-title { font-weight: 600; color: var(--text-primary); }
+.log-group.failed .log-group-status { color: #ef4444; }
+.log-group.succeeded .log-group-status { color: #22c55e; }
+.log-group-count { margin-left: auto; }

@@ -82,6 +82,14 @@ export class MainView {
     this.logView.appendLog(entry);
   }
 
+  beginTaskLogGroup(taskId: string, title: string): void {
+    this.logView.beginTaskGroup(taskId, title);
+  }
+
+  endTaskLogGroup(taskId: string, success: boolean): void {
+    this.logView.endTaskGroup(taskId, success);
+  }
+
   /** 日志条目中“重新连接 / 打开设置 / 导出诊断包”等按钮的回调。 */
   set onLogAction(handler: ((action: ErrorAction) => void) | null) {
     this.logView.onAction = handler;

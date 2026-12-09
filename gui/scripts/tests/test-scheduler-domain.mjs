@@ -18,6 +18,7 @@ const entries = [
   'src/controller/app/AutomaticDecisiveTask.ts',
   'src/controller/taskGroup/queueLoader.ts',
   'src/shared/errorHints.ts',
+  'src/controller/app/SchedulerBinder.ts',
 ];
 const modules = await Promise.all(entries.map(async entry => {
   const result = await esbuild.build({
@@ -37,6 +38,7 @@ const [
   automaticDecisive,
   queueLoaderModule,
   errorHintsModule,
+  schedulerBinderModule,
 ] = modules;
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -402,6 +404,55 @@ assert.equal(schedulerModule.describeFailure(null, 'X'), 'X');
   const ok = new schedulerModule.Scheduler(createFakeApi());
   assert.equal(await ok.start(), true);
   assert.equal(ok.lastStartError, null);
+}
+
+// 日志按任务轮次分组：当前轮变化时开始分组，该轮完成时结束。
+{
+  const callbacks = {};
+  let running = null;
+  const groups = [];
+  const binder = new schedulerBinderModule.SchedulerBinder({
+    scheduler: {
+      setCallbacks: cb => Object.assign(callbacks, cb),
+      get currentRunningTask() { return running; },
+    },
+    api: { health: async () => ({ success: false }) },
+    renderMain: () => {},
+    refreshNormalFightRemaining: () => {},
+    updateOpsAvailability: () => {},
+    updateExpeditionTimer: () => {},
+    beginTaskLogGroup: (id, title) => groups.push(['begin', id, title]),
+    endTaskLogGroup: (id, success) => groups.push(['end', id, success]),
+  });
+  binder.bindSchedulerCallbacks();
+  const roundTask = (id, remaining) => ({
+    id, logicalId: 'L', name: '自动出征·8-5', remainingTimes: remaining, totalTimes: 5, unlimited: false,
+  });
+  running = roundTask('r1', 5);
+  callbacks.onQueueChange([]);
+  callbacks.onQueueChange([]);
+  callbacks.onTaskCompleted('other', true);
+  callbacks.onTaskCompleted('r1', true);
+  running = roundTask('r2', 4);
+  callbacks.onQueueChange([]);
+  callbacks.onTaskCompleted('r2', false);
+  running = null;
+  callbacks.onQueueChange([]);
+  assert.deepEqual(groups, [
+    ['begin', 'r1', '任务：自动出征·8-5（第 1/5 轮）'],
+    ['end', 'r1', true],
+    ['begin', 'r2', '任务：自动出征·8-5（第 2/5 轮）'],
+    ['end', 'r2', false],
+  ]);
+  assert.equal(
+    schedulerBinderModule.taskLogGroupTitle({ name: '演习', unlimited: false, totalTimes: 1, remainingTimes: 1 }),
+    '任务：演习',
+  );
+  assert.equal(
+    schedulerBinderModule.taskLogGroupTitle({ name: '刷胖次', unlimited: true, totalTimes: 1, remainingTimes: 1 }),
+    '任务：刷胖次',
+  );
+  binder.dispose();
 }
 
 // ════════════════════════════════════════

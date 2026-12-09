@@ -150,6 +150,8 @@ export class AppController {
       updateExpeditionTimer: (text) => (
         this.mainView.setExpeditionTimer(text)
       ),
+      beginTaskLogGroup: (taskId, title) => this.mainView.beginTaskLogGroup(taskId, title),
+      endTaskLogGroup: (taskId, success) => this.mainView.endTaskLogGroup(taskId, success),
     });
   }
 

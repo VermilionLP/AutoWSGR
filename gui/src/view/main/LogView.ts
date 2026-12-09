@@ -34,6 +34,9 @@ export class LogView {
   /** 日志条目中处理按钮的点击回调（由 MainView 透传给 Controller）。 */
   onAction: ((action: ErrorAction) => void) | null = null;
 
+  /** 当前任务轮次的日志分组；为空时日志直接追加到面板。 */
+  private activeGroup: { taskId: string; element: HTMLDetailsElement; body: HTMLElement } | null = null;
+
   constructor() {
     this.logContainer = document.getElementById('log-container')!;
     this.initLogFilters();
@@ -152,17 +155,74 @@ export class LogView {
           : '') +
       `</div>`;
 
-    this.logContainer.appendChild(div);
+    (this.activeGroup?.body ?? this.logContainer).appendChild(div);
+    if (this.activeGroup) this.updateGroupCount(this.activeGroup.element);
     this.logContainer.scrollTop = this.logContainer.scrollHeight;
+    this.trimEntries();
+  }
 
-    while (this.logContainer.childElementCount > 500) {
-      const first = this.logContainer.firstElementChild as HTMLElement;
-      if (first) {
-        const oldLevel = first.dataset.level || 'info';
-        this.logCounts[oldLevel] = Math.max(0, (this.logCounts[oldLevel] || 0) - 1);
-        this.updateFilterCount(oldLevel);
+  /**
+   * 开始一个任务轮次的日志分组：之后的日志收进可折叠的分组，直到 endTaskGroup。
+   * 同一轮重复调用不会新建分组；上一轮未正常结束时先把它标记为已中断。
+   */
+  beginTaskGroup(taskId: string, title: string): void {
+    if (this.activeGroup?.taskId === taskId) return;
+    if (this.activeGroup) this.closeGroup(this.activeGroup.element, '已中断', false);
+    const element = document.createElement('details');
+    element.className = 'log-group running';
+    element.open = true;
+    element.dataset.taskId = taskId;
+    element.innerHTML =
+      `<summary class="log-group-summary">`
+      + `<span class="log-group-title">${this.esc(title)}</span>`
+      + `<span class="log-group-status">进行中</span>`
+      + `<span class="log-group-count">0 条</span>`
+      + `</summary><div class="log-group-body"></div>`;
+    this.logContainer.appendChild(element);
+    this.activeGroup = {
+      taskId,
+      element,
+      body: element.querySelector('.log-group-body') as HTMLElement,
+    };
+    this.logContainer.scrollTop = this.logContainer.scrollHeight;
+  }
+
+  /** 结束任务轮次的分组：成功的自动折叠，失败的保持展开便于查看原因。 */
+  endTaskGroup(taskId: string, success: boolean): void {
+    if (this.activeGroup?.taskId !== taskId) return;
+    this.closeGroup(this.activeGroup.element, success ? '成功' : '失败', success);
+    this.activeGroup = null;
+  }
+
+  private closeGroup(element: HTMLDetailsElement, status: string, collapse: boolean): void {
+    element.classList.remove('running');
+    element.classList.add(collapse ? 'succeeded' : 'failed');
+    const statusEl = element.querySelector('.log-group-status');
+    if (statusEl) statusEl.textContent = status;
+    if (collapse) element.open = false;
+  }
+
+  private updateGroupCount(element: HTMLElement): void {
+    const count = element.querySelectorAll('.log-entry').length;
+    const countEl = element.querySelector('.log-group-count');
+    if (countEl) countEl.textContent = `${count} 条`;
+  }
+
+  /** 面板最多保留 500 条日志：从最旧的条目开始删除，删空的分组一并移除。 */
+  private trimEntries(): void {
+    const entries = this.logContainer.querySelectorAll('.log-entry');
+    let excess = entries.length - 500;
+    for (let index = 0; excess > 0 && index < entries.length; index += 1, excess -= 1) {
+      const entry = entries[index] as HTMLElement;
+      const oldLevel = entry.dataset.level || 'info';
+      this.logCounts[oldLevel] = Math.max(0, (this.logCounts[oldLevel] || 0) - 1);
+      this.updateFilterCount(oldLevel);
+      const group = entry.closest('.log-group') as HTMLDetailsElement | null;
+      entry.remove();
+      if (group) {
+        if (group.querySelector('.log-entry')) this.updateGroupCount(group);
+        else if (group !== this.activeGroup?.element) group.remove();
       }
-      this.logContainer.removeChild(this.logContainer.firstChild!);
     }
   }
 
