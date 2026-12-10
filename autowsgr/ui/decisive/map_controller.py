@@ -44,6 +44,7 @@ from autowsgr.ui.decisive.overlay import (
 from autowsgr.ui.decisive.preparation import DecisiveBattlePreparationPage
 from autowsgr.ui.page import click_and_wait_for_page
 from autowsgr.ui.utils import recognize_ships_in_list as _recognize_ships
+from autowsgr.ui.utils.settle import wait_screen_settled
 from autowsgr.vision import (
     ROI,
     ImageChecker,
@@ -75,17 +76,6 @@ _ADVANCE_CLOSE_TIMEOUT_S = 3.0
 """确认前进点后等待弹窗关闭的上限 (秒)。"""
 _FORMATION_READY_MAX_S = 1.0
 """点击编队前等待地图页就绪的上限 (秒), 与原固定等待相同。"""
-_SETTLED_MEAN_DIFF = 2.0
-"""两帧缩小灰度图的平均像素差低于此值视为静止。"""
-
-
-def _frames_match(a: np.ndarray, b: np.ndarray) -> bool:
-    """两帧是否几乎一致 (缩到 1/4 的灰度图平均差)。"""
-    if a.shape != b.shape:
-        return False
-    small_a = cv2.cvtColor(cv2.resize(a, None, fx=0.25, fy=0.25), cv2.COLOR_RGB2GRAY)
-    small_b = cv2.cvtColor(cv2.resize(b, None, fx=0.25, fy=0.25), cv2.COLOR_RGB2GRAY)
-    return float(cv2.absdiff(small_a, small_b).mean()) < _SETTLED_MEAN_DIFF
 
 
 SKILL_USED = PixelSignature(
@@ -427,26 +417,8 @@ class DecisiveMapController:
         return self._wait_frames_settled(max_wait=_OVERLAY_SETTLE_MAX_S)
 
     def _wait_frames_settled(self, *, max_wait: float) -> np.ndarray:
-        """等两张不同的解码帧几乎一致 (弹窗动画结束) 后返回最后一帧。
-
-        原先固定等 1 秒; 弹窗通常早已静止, 画面一稳定就返回, 最多仍等 *max_wait* 秒。
-        控制器不提供帧序号时无法区分重复读取, 退回固定等待。
-        """
-        deadline = time.monotonic() + max_wait
-        previous = self._ctrl.capture_frame()
-        last_screen = previous.image
-        while time.monotonic() < deadline:
-            time.sleep(_SETTLE_POLL_S)
-            frame = self._ctrl.capture_frame()
-            last_screen = frame.image
-            if frame.sequence is None or previous.sequence is None:
-                continue
-            if frame.sequence == previous.sequence:
-                continue
-            if _frames_match(previous.image, frame.image):
-                return frame.image
-            previous = frame
-        return last_screen
+        """等弹窗动画结束后返回最后一帧, 最多等 *max_wait* 秒。"""
+        return wait_screen_settled(self._ctrl, max_wait=max_wait)
 
     def detect_last_offer_name(
         self,

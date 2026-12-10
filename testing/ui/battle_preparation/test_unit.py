@@ -2692,7 +2692,11 @@ class TestFleetAlignment:
 
         with (
             patch.object(page, 'click_ship_slot'),
-            patch('autowsgr.ui.utils.wait_for_page'),
+            patch('autowsgr.ui.utils.settle.wait_screen_settled'),
+            patch(
+                'autowsgr.ui.choose_ship_page.ChooseShipPage.is_current_page',
+                return_value=True,
+            ),
             patch(
                 'autowsgr.ui.choose_ship_page.ChooseShipPage.change_single_ship',
                 side_effect=[None, 'U-96'],
