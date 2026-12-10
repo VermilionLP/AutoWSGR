@@ -13,15 +13,14 @@
 
 from __future__ import annotations
 
+import importlib
 import os
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import cv2
-import easyocr
-from easyocr.recognition import get_text as easyocr_get_text
 
 from autowsgr.constants import SHIPNAMES, normalize_ship_name
 from autowsgr.infra.logger import get_logger
@@ -33,6 +32,33 @@ from autowsgr.vision.ocr_rules import (
     get_easyocr_params,
     get_fastocr_params,
 )
+
+
+class _LazyModule:
+    """首次访问属性时才导入的模块代理。
+
+    easyocr 会连带导入 torch / torchvision (约 7 秒)。延迟到真正创建 OCR 引擎时
+    再导入, 后端 HTTP 服务就能先启动, 不必等 OCR 依赖加载完。
+    """
+
+    def __init__(self, name: str) -> None:
+        self._name = name
+        self._module: Any = None
+
+    def __getattr__(self, attr: str) -> Any:
+        if self._module is None:
+            self._module = importlib.import_module(self._name)
+        return getattr(self._module, attr)
+
+
+easyocr: Any = _LazyModule('easyocr')
+
+
+def easyocr_get_text(*args: Any, **kwargs: Any) -> Any:
+    """延迟导入的 :func:`easyocr.recognition.get_text`。"""
+    from easyocr.recognition import get_text
+
+    return get_text(*args, **kwargs)
 
 
 if TYPE_CHECKING:

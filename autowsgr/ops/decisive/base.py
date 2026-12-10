@@ -36,6 +36,7 @@ class DecisiveBase:
         _battle_page       决战总览页 UI
         _map               决战地图页 UI
         _inventory_refresh_required  编队和完整库存是否需要重新核实
+        _inventory_estimated  库存来自“分数核对确认的购买”, 尚未经完整扫描核实
         _has_chosen_fleet  是否已经历过战备舰队获取
         _wait_deadline     等待超时截止时间
         _use_last_fleet_attempts  使用上次舰队尝试次数
@@ -84,6 +85,7 @@ class DecisiveBase:
             merged_config,
         )
         self._inventory_refresh_required: bool = True
+        self._inventory_estimated: bool = False
         self._has_chosen_fleet: bool = False
         self._wait_deadline: float = 0.0
         self._use_last_fleet_attempts: int = 0

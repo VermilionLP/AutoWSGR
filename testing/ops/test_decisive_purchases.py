@@ -381,3 +381,107 @@ def test_unverified_fleet_change_never_repairs_or_starts(
     assert controller._inventory_refresh_required
     page.apply_repair.assert_not_called()
     page.start_battle.assert_not_called()
+
+
+def _full_fleet_controller() -> DecisiveController:
+    controller = _controller()
+    fleet = ['U-1206', 'M-296', 'U-96', 'U-47', '351', 'U-2540']
+    controller.state.fleet = ['', *fleet]
+    controller.state.ships = set(fleet)
+    controller.state.ship_stats = [ShipDamageState.NORMAL] * 6
+    controller.state.score = 10
+    return controller
+
+
+def _offer(name: str, cost: int) -> dict[str, FleetSelection]:
+    return {name: FleetSelection(name=name, cost=cost, click_position=(0.25, 0.5))}
+
+
+def test_purchase_confirmed_by_score_drop_skips_inventory_scan() -> None:
+    """购买后分数恰好减少卡片费用 → 视为购买成功, 免去下一次完整库存扫描。"""
+    controller = _full_fleet_controller()
+    controller.state.ships.discard('U-2540')
+    screen = np.zeros((54, 96, 3), dtype=np.uint8)
+    controller._recognize_fleet_options_with_retry = MagicMock(
+        return_value=(screen, 10, _offer('U-2540', 3))
+    )
+    controller._logic.choose_ships = MagicMock(return_value=['U-2540'])
+    controller._map.read_fleet_score.return_value = 7
+
+    controller._handle_choose_fleet()
+
+    assert 'U-2540' in controller.state.ships
+    assert controller.state.score == 7
+    assert not controller._inventory_refresh_required
+    assert controller._inventory_estimated
+
+
+@pytest.mark.parametrize('score_after', [10, 8, None])
+def test_purchase_with_unexpected_score_keeps_full_scan(score_after: int | None) -> None:
+    """分数没变、变化不符或读不出 → 保留完整库存扫描。"""
+    controller = _full_fleet_controller()
+    screen = np.zeros((54, 96, 3), dtype=np.uint8)
+    controller._recognize_fleet_options_with_retry = MagicMock(
+        return_value=(screen, 10, _offer('U-2540', 3))
+    )
+    controller._logic.choose_ships = MagicMock(return_value=['U-2540'])
+    controller._map.read_fleet_score.return_value = score_after
+
+    controller._handle_choose_fleet()
+
+    assert controller._inventory_refresh_required
+    assert not controller._inventory_estimated
+
+
+def test_purchase_after_unverified_inventory_does_not_read_score() -> None:
+    """购买前库存本就待核实 (如小关开头) → 不走分数核对, 直接完整扫描。"""
+    controller = _full_fleet_controller()
+    controller._inventory_refresh_required = True
+    screen = np.zeros((54, 96, 3), dtype=np.uint8)
+    controller._recognize_fleet_options_with_retry = MagicMock(
+        return_value=(screen, 10, _offer('U-2540', 3))
+    )
+    controller._logic.choose_ships = MagicMock(return_value=['U-2540'])
+
+    controller._handle_choose_fleet()
+
+    controller._map.read_fleet_score.assert_not_called()
+    assert controller._inventory_refresh_required
+
+
+def test_estimated_inventory_fleet_change_failure_rescans_instead_of_stopping(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """按购买推算的库存换船失败 → 返回地图并要求完整扫描, 不直接停止。"""
+    controller = _full_fleet_controller()
+    controller._inventory_estimated = True
+    controller._logic.get_best_fleet = MagicMock(
+        return_value=['', 'U-2540', 'U-1206', 'M-296', 'U-96', 'U-47', '351']
+    )
+    controller._logic.should_retreat = MagicMock(return_value=False)
+    page = _page(monkeypatch, ['U-1206', 'M-296', 'U-96', 'U-47', '351', 'U-2540'])
+    page.change_fleet.return_value = False
+
+    controller._handle_prepare_combat()
+
+    page.go_back.assert_called_once()
+    page.start_battle.assert_not_called()
+    assert controller._inventory_refresh_required
+    assert not controller._inventory_estimated
+    assert controller.state.phase != DecisivePhase.IN_COMBAT
+
+
+def test_verified_inventory_fleet_change_failure_still_stops(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """库存已完整核实时换船失败仍按原规则停止并保留现场。"""
+    controller = _full_fleet_controller()
+    controller._logic.get_best_fleet = MagicMock(
+        return_value=['', 'U-2540', 'U-1206', 'M-296', 'U-96', 'U-47', '351']
+    )
+    controller._logic.should_retreat = MagicMock(return_value=False)
+    page = _page(monkeypatch, ['U-1206', 'M-296', 'U-96', 'U-47', '351', 'U-2540'])
+    page.change_fleet.return_value = False
+
+    with pytest.raises(RuntimeError):
+        controller._handle_prepare_combat()

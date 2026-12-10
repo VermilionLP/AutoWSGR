@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel
 
 from autowsgr.infra.logger import get_logger
@@ -13,6 +13,7 @@ from autowsgr.server.device_lease import (
     device_operation_lease,
     exclusive_device_operation,
 )
+from autowsgr.server.errors import api_error, error_fields
 from autowsgr.server.schemas import ApiResponse
 from autowsgr.server.task_manager import task_manager
 
@@ -31,12 +32,20 @@ class SystemStartRequest(BaseModel):
     config_path: str | None = None
 
 
+def _activate_scheduler(config_path: str | None) -> None:
+    """系统就绪后激活后端调度器 (调度状态文件放在配置文件所在目录)。"""
+    from autowsgr.server.routes.scheduler import schedule_activation
+
+    schedule_activation(config_path or 'usersettings.yaml')
+
+
 @router.post('/start', response_model=ApiResponse)
 @exclusive_device_operation('api:system-start')
 async def system_start(request: SystemStartRequest) -> ApiResponse:
     """启动系统 (连接模拟器、启动游戏)。"""
     async with _main.lifecycle_lock:
         if _main._ctx is not None:
+            _activate_scheduler(request.config_path)
             return ApiResponse(success=True, message='系统已启动')
 
         try:
@@ -46,12 +55,13 @@ async def system_start(request: SystemStartRequest) -> ApiResponse:
             _log.info('[System] 正在启动, 配置: {}', config_path)
             _main._ctx = await asyncio.to_thread(launch, config_path=config_path)
             _log.info('[System] 启动成功')
+            _activate_scheduler(config_path)
 
             return ApiResponse(success=True, message='系统启动成功')
 
         except Exception as e:
             _log.error('[System] 启动失败: {}', e)
-            return ApiResponse(success=False, error=str(e))
+            return ApiResponse(**error_fields(e))
 
 
 @router.post('/stop', response_model=ApiResponse)
@@ -61,6 +71,9 @@ async def system_stop() -> ApiResponse:
         if _main._ctx is None:
             return ApiResponse(success=True, message='系统未运行')
 
+        from autowsgr.server.routes.scheduler import deactivate_scheduler
+
+        deactivate_scheduler()
         if task_manager.is_running:
             task_manager.stop_task()
 
@@ -78,7 +91,7 @@ async def system_stop() -> ApiResponse:
         try:
             lease_token = device_operation_lease.acquire('api:system-stop')
         except DeviceOperationBusyError as error:
-            raise HTTPException(status_code=409, detail=str(error)) from error
+            raise api_error(409, error) from error
         try:
             _main._ctx = None
             _log.info('[System] 系统已停止')
@@ -121,4 +134,4 @@ async def emulator_devices() -> ApiResponse:
         )
     except Exception as e:
         _log.warning('[System] ADB 设备查询失败: {}', e)
-        return ApiResponse(success=False, error=str(e))
+        return ApiResponse(**error_fields(e))

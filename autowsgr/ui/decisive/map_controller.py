@@ -37,12 +37,14 @@ from autowsgr.ui.decisive.overlay import (
     DecisiveOverlay,
     detect_decisive_overlay,
     get_overlay_template,
+    is_advance_choice,
     is_decisive_map_page,
     is_fleet_acquisition,
 )
 from autowsgr.ui.decisive.preparation import DecisiveBattlePreparationPage
 from autowsgr.ui.page import click_and_wait_for_page
 from autowsgr.ui.utils import recognize_ships_in_list as _recognize_ships
+from autowsgr.ui.utils.settle import wait_screen_settled
 from autowsgr.vision import (
     ROI,
     ImageChecker,
@@ -65,6 +67,15 @@ if TYPE_CHECKING:
 
 
 _log = get_logger('ui.decisive')
+
+_SETTLE_POLL_S = 0.1
+"""等待画面稳定 / 弹窗关闭时的轮询间隔 (秒)。"""
+_OVERLAY_SETTLE_MAX_S = 1.0
+"""战备舰队弹窗稳定等待上限 (秒), 与原固定等待相同。"""
+_ADVANCE_CLOSE_TIMEOUT_S = 3.0
+"""确认前进点后等待弹窗关闭的上限 (秒)。"""
+_FORMATION_READY_MAX_S = 1.0
+"""点击编队前等待地图页就绪的上限 (秒), 与原固定等待相同。"""
 
 
 SKILL_USED = PixelSignature(
@@ -402,13 +413,12 @@ class DecisiveMapController:
         """
         if screen is None:
             screen = self.wait_for_overlay(DecisiveOverlay.FLEET_ACQUISITION, timeout=timeout)
+        del screen  # 弹窗已确认出现; 稳定判定用新的解码帧
+        return self._wait_frames_settled(max_wait=_OVERLAY_SETTLE_MAX_S)
 
-        stable_deadline = time.monotonic() + 1.0
-        last_screen = screen
-        while time.monotonic() < stable_deadline:
-            time.sleep(0.25)
-            last_screen = self._ctrl.screenshot()
-        return last_screen
+    def _wait_frames_settled(self, *, max_wait: float) -> np.ndarray:
+        """等弹窗动画结束后返回最后一帧, 最多等 *max_wait* 秒。"""
+        return wait_screen_settled(self._ctrl, max_wait=max_wait)
 
     def detect_last_offer_name(
         self,
@@ -418,6 +428,10 @@ class DecisiveMapController:
         if screen is None:
             screen = self._ctrl.screenshot()
         return _fleet_ocr.detect_last_offer_name(self._ocr, screen)
+
+    def read_fleet_score(self) -> int | None:
+        """截图读取战备舰队界面当前可用分数 (购买后核对扣分用)。"""
+        return _fleet_ocr.read_fleet_score(self._ocr, self._ctrl.screenshot())
 
     def buy_fleet_option(self, click_position: tuple[float, float]) -> None:
         """点击购买一个舰船/技能卡。"""
@@ -573,7 +587,13 @@ class DecisiveMapController:
             self._ctrl.click(*ADVANCE_CARD_POSITIONS[index])
             time.sleep(0.5)
         self._ctrl.click(*CLICK_ADVANCE_CONFIRM)
-        time.sleep(1.5)
+        # 原先固定等 1.5 秒; 改为等弹窗关闭。之后的 WAITING_FOR_MAP 会再等地图稳定。
+        deadline = time.monotonic() + _ADVANCE_CLOSE_TIMEOUT_S
+        while time.monotonic() < deadline:
+            time.sleep(_SETTLE_POLL_S)
+            if not is_advance_choice(self._ctrl.screenshot()):
+                return
+        _log.warning('[地图控制器] 确认前进点后弹窗仍未关闭')
 
     # ══════════════════════════════════════════════════════════════════════
     # 地图操作
@@ -581,19 +601,22 @@ class DecisiveMapController:
 
     def enter_formation(self) -> None:
         """点击右下角「编队」按钮。"""
-        # TODO: 改进鲁棒性
-        time.sleep(1)
-        # 调试：检测当前页面状态
         from autowsgr.image_resources import Templates
         from autowsgr.ui.utils.navigation import NavConfig
 
-        screen = self._ctrl.screenshot()
-        map_check = ImageChecker.template_exists(
-            screen, Templates.Decisive.MAP_PAGE, confidence=0.85
-        )
-        prep_check = ImageChecker.template_exists(
-            screen, Templates.Page.BATTLE_PREP, confidence=0.85
-        )
+        # 原先固定先等 1 秒; 地图页 (或出征准备页) 已在屏幕上时立即点击, 最多仍等 1 秒。
+        deadline = time.monotonic() + _FORMATION_READY_MAX_S
+        while True:
+            screen = self._ctrl.screenshot()
+            map_check = ImageChecker.template_exists(
+                screen, Templates.Decisive.MAP_PAGE, confidence=0.85
+            )
+            prep_check = ImageChecker.template_exists(
+                screen, Templates.Page.BATTLE_PREP, confidence=0.85
+            )
+            if map_check or prep_check or time.monotonic() >= deadline:
+                break
+            time.sleep(_SETTLE_POLL_S)
         _log.debug(
             '[地图控制器] 点击编队前 - 地图页: {}, 出征准备页: {}',
             map_check,

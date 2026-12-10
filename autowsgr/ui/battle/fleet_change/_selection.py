@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
@@ -27,6 +28,11 @@ _log = get_logger('ui.preparation')
 
 # 等待选船页面出现的超时 (秒)
 _CHOOSE_PAGE_TIMEOUT: float = 5.0
+# 点击舰船位前等待画面静止的上限 (秒); 返回编队的动画中点击会被游戏丢弃
+_SLOT_SETTLE_MAX_S: float = 1.0
+# 首次点击后等待选船页面的时间 (秒); 仍停在编队页则补点一次
+_CHOOSE_PAGE_FIRST_WAIT_S: float = 2.0
+_CHOOSE_PAGE_POLL_S: float = 0.2
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,18 +56,36 @@ class FleetSelectionMixin(FleetPlanningMixin):
         return tuple(replace(option, search_name=name) for name in search_names)
 
     def _open_choose_page(self, slot: int) -> ChooseShipPage:
-        """打开指定物理槽位的选船页面。"""
+        """打开指定物理槽位的选船页面。
+
+        刚从选船页返回时编队页签名已匹配但动画未结束, 这时的点击会被游戏丢弃;
+        所以先等画面静止再点击, 点击后仍停在编队页则补点一次。
+        """
         from autowsgr.ui.choose_ship_page import ChooseShipPage
         from autowsgr.ui.utils import wait_for_page
+        from autowsgr.ui.utils.settle import wait_screen_settled
 
+        wait_screen_settled(self._ctrl, max_wait=_SLOT_SETTLE_MAX_S)
         self.click_ship_slot(slot)
-        wait_for_page(
-            self._ctrl,
-            ChooseShipPage.is_current_page,
-            timeout=_CHOOSE_PAGE_TIMEOUT,
-            source='编队',
-            target='编队选船',
-        )
+
+        deadline = time.monotonic() + _CHOOSE_PAGE_FIRST_WAIT_S
+        screen = self._ctrl.screenshot()
+        while not ChooseShipPage.is_current_page(screen):
+            if time.monotonic() >= deadline:
+                if self.is_current_page(screen):
+                    _log.warning('[准备页] 点击舰船位 {} 后未进入选船页, 补点一次', slot)
+                    wait_screen_settled(self._ctrl, max_wait=_SLOT_SETTLE_MAX_S)
+                    self.click_ship_slot(slot)
+                wait_for_page(
+                    self._ctrl,
+                    ChooseShipPage.is_current_page,
+                    timeout=_CHOOSE_PAGE_TIMEOUT,
+                    source='编队',
+                    target='编队选船',
+                )
+                break
+            time.sleep(_CHOOSE_PAGE_POLL_S)
+            screen = self._ctrl.screenshot()
         return ChooseShipPage(self._ctx)
 
     def _cancel_choose_page(self) -> None:

@@ -49,6 +49,7 @@ def test_handle_daily_overlays_processes_overlay_and_confirm_fallback(
     _freeze_today(monkeypatch)
     page = MagicMock()
     page.dismiss_current_overlay.side_effect = [True, False, False]
+    page.is_clean_main_page.return_value = True  # 只在第一次检查时生效
     monkeypatch.setattr(startup, 'MainPage', MagicMock(return_value=page))
 
     confirm = MagicMock(side_effect=[True, False])
@@ -69,6 +70,42 @@ def test_handle_daily_overlays_processes_overlay_and_confirm_fallback(
         call(startup._OVERLAY_DISMISS_WAIT),
         call(startup._OVERLAY_DISMISS_WAIT),
     ]
+
+
+def test_handle_daily_overlays_skips_confirm_wait_on_clean_main_page(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """一开始就没有浮层且主页面干净时, 不再等待确认弹窗超时。"""
+    _freeze_today(monkeypatch)
+    page = MagicMock()
+    page.dismiss_current_overlay.return_value = False
+    page.is_clean_main_page.return_value = True
+    monkeypatch.setattr(startup, 'MainPage', MagicMock(return_value=page))
+    confirm = MagicMock(return_value=False)
+    monkeypatch.setattr(ui_utils, 'confirm_operation', confirm)
+    ctx = _make_ctx()
+
+    startup.handle_daily_overlays(ctx)
+
+    assert ctx.daily_overlay_date == _TODAY
+    confirm.assert_not_called()
+
+
+def test_handle_daily_overlays_keeps_confirm_fallback_when_page_unclear(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """主页面未确认干净 (可能有无签名确认框) 时仍走确认兜底。"""
+    _freeze_today(monkeypatch)
+    page = MagicMock()
+    page.dismiss_current_overlay.return_value = False
+    page.is_clean_main_page.return_value = False
+    monkeypatch.setattr(startup, 'MainPage', MagicMock(return_value=page))
+    confirm = MagicMock(return_value=False)
+    monkeypatch.setattr(ui_utils, 'confirm_operation', confirm)
+
+    startup.handle_daily_overlays(_make_ctx())
+
+    confirm.assert_called_once()
 
 
 def test_handle_daily_overlays_stops_at_attempt_limit(

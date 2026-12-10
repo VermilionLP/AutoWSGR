@@ -45,6 +45,7 @@ from autowsgr.vision import ImageChecker
 if TYPE_CHECKING:
     from autowsgr.combat.node_fusion.enemy import EnemyObservation
     from autowsgr.combat.recognizer import CombatRecognizer
+    from autowsgr.context import GameContext
     from autowsgr.emulator import AndroidController
     from autowsgr.vision import OCREngine
 
@@ -88,6 +89,7 @@ class PhaseHandlersMixin:
         _node_count: int
         _formation_by_rule: Formation | None
         _recognizer: CombatRecognizer
+        _ctx: GameContext
     """
 
     # 类型提示 (供 IDE/mypy 在 Mixin 上下文使用)
@@ -101,6 +103,7 @@ class PhaseHandlersMixin:
     _recognizer: CombatRecognizer
     _node_count: int
     _formation_by_rule: Formation | None
+    _ctx: GameContext
 
     def _make_decision(self, phase: CombatPhase) -> ConditionFlag:
         """根据当前状态做出决策并执行操作。
@@ -472,6 +475,11 @@ class PhaseHandlersMixin:
         """
         # ── 血量采集 (快慢模式都做: 单次截图, sync_after_combat 全局依赖) ──
         self._ship_stats = detect_ship_stats(self._device, self._ship_stats)
+        # 每一战都同步到上下文, 供 GUI 展示实时血量; 失败不影响战斗。
+        try:
+            self._ctx.update_active_fleet_damage(self._ship_stats)
+        except Exception as exc:
+            _log.debug('[Combat] 同步实时血量失败: {}', exc)
 
         if self._plan.collect_result_info:
             # ── 慢速: 完整采集 (评级/MVP) ──
@@ -545,10 +553,21 @@ class PhaseHandlersMixin:
             识别到即**继续点击跳过**的过渡页 (快速穿行模式的 EXP_SETTLEMENT)。
         """
         successors = self._result_successors(phase)
-        candidates = [phase, *pass_through, *successors]
+        # 战役 / 决战等单场模式以 RESULT 为终态: 点击后回到的战役页不是战斗状态,
+        # 认不出来是正常的。整个轮询窗口都认不出 RESULT 即视为已离开, 不再连点
+        # (此前每场要连点 6 次、白等 16-19 秒)。
+        terminal = phase == CombatPhase.RESULT and self._plan.end_phase == CombatPhase.RESULT
+        if terminal:
+            # 终态之后只可能出现经验结算页或捞船页; 只比对这几种模板, 每次轮询
+            # 从约 1.2 秒降到约 0.4 秒。等待窗口略加长, 给经验页留足出现时间。
+            successors = [
+                p for p in successors if p in (CombatPhase.EXP_SETTLEMENT, CombatPhase.GET_SHIP)
+            ]
+        candidates = list(dict.fromkeys([phase, *pass_through, *successors]))
+        window = polls + 2 if terminal else polls
         for attempt in range(1, attempts + 1):
             click_result(self._device)
-            for _ in range(polls):
+            for _ in range(window):
                 time.sleep(interval)
                 screen = self._device.screenshot()
                 current = self._recognizer.identify_current(screen, candidates)
@@ -563,13 +582,17 @@ class PhaseHandlersMixin:
                     )
                     break  # 过渡页: 继续点击 (与"被吞"同路径)
                 if current == phase:
-                    _log.warning(
+                    # 结算动画未播完时点击会被吞掉, 立即重试即等待动画, 属正常现象。
+                    _log.debug(
                         '[Combat] {} 页面未关闭 (第 {} 次点击), 延迟重试', phase.name, attempt
                     )
                     break  # 确认被吞 → 重试点击
                 _log.debug('[Combat] {} 已推进到 {}', phase.name, current.name)
                 return
             else:
+                if terminal:
+                    _log.debug('[Combat] {} 已离开 (终态, 第 {} 次点击)', phase.name, attempt)
+                    return
                 # 整个轮询窗口都无法识别 → 未知页, 继续点击推进
                 _log.debug(
                     '[Combat] {} 点击后持续无法识别 (第 {} 次), 继续点击', phase.name, attempt

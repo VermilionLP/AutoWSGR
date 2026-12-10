@@ -1,0 +1,136 @@
+# GUI 检查 — 原 AutoWSGR-GUI 的 pull-request-checks，合并入主仓库后改为
+# 直接对本仓库的后端做契约测试，不再另行 checkout 外部 AutoWSGR。
+# 地图资源由 gui/scripts/sync-map-resources.js 从 autowsgr/data/map 生成；
+# OpenAPI 快照 contracts/openapi.json 由 Pytest 工作流中的快照测试把关。
+name: GUI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'gui/**'
+      - 'autowsgr/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - 'contracts/**'
+      - '.github/workflows/gui.yml'
+  pull_request:
+    paths:
+      - 'gui/**'
+      - 'autowsgr/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - 'contracts/**'
+      - '.github/workflows/gui.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gui-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: gui
+
+jobs:
+  build-and-migrations:
+    name: Build and migration contracts
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: gui/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test build gate
+        run: npm run test:build
+
+      - name: Check map resources match backend data
+        run: npm run check:maps
+
+      - name: Check generated API types match contracts/openapi.json
+        run: npm run check:api-types
+
+      - name: Test scheduler domain
+        run: node scripts/tests/test-scheduler-domain.mjs
+
+      - name: Test diagnostics bundle
+        run: node scripts/tests/test-diagnostics.js
+
+      - name: Test plan validation
+        run: node scripts/tests/test-plan-validation.mjs
+
+      - name: Test overview page and shortcuts
+        run: node scripts/tests/test-overview.mjs
+
+      - name: Test startup check cache
+        run: node scripts/tests/test-startup-cache.mjs
+
+      - name: Test CUDA packaging option
+        run: node scripts/tests/test-torch-variant.mjs
+
+      - name: Test migration compatibility
+        run: node scripts/tests/test-migrations.js
+
+  backend-fleet-contract:
+    name: Backend fleet contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: gui/package-lock.json
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v8.1.0
+        with:
+          enable-cache: true
+
+      - name: Install GUI dependencies
+        run: npm ci
+
+      - name: Install AutoWSGR dependencies
+        working-directory: .
+        run: uv sync --no-dev
+
+      - name: Build GUI
+        run: npm run build
+
+      - name: Test candidate-only GUI services
+        run: node scripts/tests/test-main-services.js
+
+      - name: Check fleet type snapshot
+        env:
+          AUTOWSGR_PYTHON: ${{ github.workspace }}/.venv/bin/python
+        run: npm run check:fleet-types
+
+      - name: Test GUI to AutoWSGR fleet contract
+        env:
+          AUTOWSGR_REPO: ${{ github.workspace }}
+          AUTOWSGR_PYTHON: ${{ github.workspace }}/.venv/bin/python
+        run: node scripts/tests/test-api-contract.js

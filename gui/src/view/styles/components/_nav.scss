@@ -1,0 +1,243 @@
+/* ═══ 左侧导航栏 ═══ */
+.nav-bar {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: var(--sidebar-width);
+  padding: 18px 12px;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--border);
+  color: #e7eef7;
+}
+
+.nav-primary {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 8px 10px;
+}
+
+.nav-logo {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nav-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #e7eef7;
+}
+
+.nav-version {
+  font-size: 12px;
+  font-weight: 400;
+  color: #8ca1bc;
+}
+
+.nav-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* 竖排导航不需要滑动指示条，选中态用左侧金色竖线表示。 */
+.nav-tab-indicator {
+  display: none;
+}
+
+.nav-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: #a9bcd3;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.nav-tab .icon {
+  flex: none;
+}
+
+.nav-tab:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #e7eef7;
+}
+
+.nav-tab.active {
+  background: #1a3150;
+  color: #e7eef7;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.nav-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 运行状态卡片：连接状态、当前任务进度、远征倒计时 */
+.nav-runtime {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: auto;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 12px;
+  color: #a9bcd3;
+}
+
+.nav-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #e7eef7;
+  font-size: 13px;
+}
+
+.nav-task-state {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nav-task-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.nav-task-name {
+  overflow: hidden;
+  color: #e7eef7;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-task-remaining {
+  flex: none;
+  color: #8ca1bc;
+  font-variant-numeric: tabular-nums;
+}
+
+.nav-task-state.active .nav-task-remaining {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.nav-task-progress {
+  overflow: hidden;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.nav-task-progress-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.25s ease;
+}
+
+.nav-expedition {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nav-expedition #expedition-timer {
+  color: var(--accent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 窄窗口：导航只显示图标 */
+@media (max-width: 1100px) {
+  .nav-bar {
+    padding: 16px 8px;
+    align-items: center;
+  }
+
+  .nav-brand {
+    padding: 0 0 8px;
+  }
+
+  .nav-title,
+  .nav-tab-label,
+  .nav-task-state,
+  .nav-runtime-label,
+  #status-text {
+    display: none;
+  }
+
+  .nav-tab {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+
+  .nav-runtime {
+    align-items: center;
+    padding: 10px 4px;
+  }
+
+  .nav-tab .nav-tab-badge {
+    position: absolute;
+    top: 4px;
+    right: 2px;
+  }
+}
+
+/* 日志页未读问题数 */
+.nav-tab-badge {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: #c8423f;
+  color: #fff;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.nav-tab-badge[hidden] { display: none; }

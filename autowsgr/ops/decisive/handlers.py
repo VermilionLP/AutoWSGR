@@ -24,6 +24,7 @@ from autowsgr.combat.plan import CombatMode, CombatPlan, NodeDecision
 from autowsgr.constants import ship_name_identity
 from autowsgr.infra.logger import get_logger
 from autowsgr.ops.decisive.base import DecisiveBase
+from autowsgr.ops.decisive.logic import is_ship_name
 from autowsgr.types import (
     ConditionFlag,
     DecisiveEntryStatus,
@@ -118,6 +119,7 @@ class DecisivePhaseHandlers(DecisiveBase):
             self._state.ships, self._state.fleet, self._state.ship_stats = previous
             raise
         self._inventory_refresh_required = False
+        self._inventory_estimated = False
 
     def _verify_prepared_fleet(
         self, page: DecisiveBattlePreparationPage, target: list[str]
@@ -279,6 +281,7 @@ class DecisivePhaseHandlers(DecisiveBase):
     def _handle_choose_fleet(self) -> None:
         """战备舰队获取：OCR 识别选项 → 购买决策 → 关闭弹窗。"""
         self._has_chosen_fleet = True
+        inventory_current = not self._inventory_refresh_required
 
         _log.info('[决战] 战备舰队获取')
         screen, score, selections = self._recognize_fleet_options_with_retry(
@@ -315,6 +318,11 @@ class DecisivePhaseHandlers(DecisiveBase):
                 # 点击不代表购买成功（费用 OCR 错误、余额不足或点击被动画吞掉）。
                 # 包括免费卡和技能卡在内，都复用准备阶段的真实库存扫描确认结果。
                 # 不把未经确认的卡片名称加入库存，否则后续编队会寻找不存在的舰船。
+            if to_buy and inventory_current:
+                self._confirm_purchases_by_score(
+                    score,
+                    [(name, selections[name].cost) for name in to_buy],
+                )
 
         self._state.phase = DecisivePhase.PREPARE_COMBAT
         if not self._map.close_fleet_overlay():
@@ -325,6 +333,45 @@ class DecisivePhaseHandlers(DecisiveBase):
             self._map.buy_fleet_option(first_value.click_position)
             if not self._map.close_fleet_overlay():
                 raise RuntimeError('关闭决战选船界面失败')
+
+    def _confirm_purchases_by_score(
+        self,
+        score_before: int,
+        bought: list[tuple[str, int]],
+    ) -> None:
+        """用购买前后的分数差核对购买是否成功, 成功则免去下一次完整库存扫描。
+
+        仅在之前的库存已核实、编队满员、所购都是已识别的舰船且费用为正时尝试;
+        分数差与费用合计不符 (含费用或分数 OCR 读错) 时保留完整扫描。
+        """
+        if any(
+            not is_ship_name(name) or name.startswith('未识别') or cost <= 0
+            for name, cost in bought
+        ):
+            return
+        if len(self._state.fleet) < 7 or not all(self._state.fleet[1:7]):
+            return
+        expected = score_before - sum(cost for _, cost in bought)
+        if expected < 0:
+            return
+        score_after = self._map.read_fleet_score()
+        if score_after != expected:
+            _log.debug(
+                '[决战] 购买后分数 {} 与预期 {} 不符, 保留完整库存扫描',
+                score_after,
+                expected,
+            )
+            return
+        self._state.ships = set(self._state.ships) | {name for name, _ in bought}
+        self._state.score = score_after
+        self._inventory_refresh_required = False
+        self._inventory_estimated = True
+        _log.info(
+            '[决战] 分数 {} -> {} 确认购买成功, 跳过库存扫描: {}',
+            score_before,
+            score_after,
+            [name for name, _ in bought],
+        )
 
     def _handle_advance_choice(self) -> None:
         """选择前进点。"""
@@ -423,8 +470,30 @@ class DecisivePhaseHandlers(DecisiveBase):
         time.sleep(0.5)  # 等待编队页加载完成（对齐 check_fleet 的做法）
         page = DecisiveBattlePreparationPage(self._ctx, self._config, self._ocr)
 
-        self._verify_prepared_fleet(page, best_fleet)
+        if self._verify_or_schedule_rescan(page, best_fleet):
+            self._repair_and_start(page)
 
+    def _verify_or_schedule_rescan(
+        self, page: DecisiveBattlePreparationPage, best_fleet: list[str]
+    ) -> bool:
+        """换船并核对; 推算库存下换船失败时返回地图并安排完整扫描, 返回 ``False``。"""
+        try:
+            self._verify_prepared_fleet(page, best_fleet)
+        except RuntimeError:
+            if not self._inventory_estimated:
+                raise
+            # 库存是按分数推算的 (未完整扫描): 换船失败时先返回地图完整扫描再重试,
+            # 而不是直接停止。
+            _log.warning('[决战] 按购买推算的库存换船失败, 返回地图完整扫描后重试')
+            self._inventory_estimated = False
+            self._inventory_refresh_required = True
+            page.go_back()
+            time.sleep(1.0)
+            return False
+        return True
+
+    def _repair_and_start(self, page: DecisiveBattlePreparationPage) -> None:
+        """修理并出征。"""
         strategy = (
             RepairStrategy.MODERATE if self._config.repair_level <= 1 else RepairStrategy.SEVERE
         )

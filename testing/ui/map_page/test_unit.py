@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -179,3 +180,47 @@ class TestNavigateToChapter:
         pg = MapPage(ctx)
         with pytest.raises(RuntimeError, match='OCR'):
             pg.navigate_to_chapter(5)
+
+    @staticmethod
+    def _page(chapters: list[int]) -> tuple[MapPage, MagicMock, MagicMock]:
+        ctrl = MagicMock(spec=AndroidController)
+        ctx = GameContext(ctrl=ctrl, config=MagicMock(), ocr=MagicMock())
+        pg = MapPage(ctx)
+        reads = iter(chapters)
+        recognize = MagicMock(side_effect=lambda *_: SimpleNamespace(chapter=next(reads)))
+        pg.recognize_map = recognize  # type: ignore[method-assign]
+        click = MagicMock()
+        pg.click_chapter = click  # type: ignore[method-assign]
+        return pg, recognize, click
+
+    def test_already_on_target_confirms_once(self, monkeypatch: pytest.MonkeyPatch):
+        """地图打开时已在目标章节 (没有点击, 也没有切换动画) → 一轮稳定采样即确认。"""
+        monkeypatch.setattr('autowsgr.ui.map.panels.sortie.time.sleep', lambda *_: None)
+        pg, recognize, click = self._page([9, 9, 9])
+
+        assert pg.navigate_to_chapter(9) == 9
+
+        assert recognize.call_count == 3
+        click.assert_not_called()
+
+    def test_after_switching_chapter_still_confirms_twice(self, monkeypatch: pytest.MonkeyPatch):
+        """点击切换章节后可能还在动画中 → 仍需连续两轮命中才算到达。"""
+        monkeypatch.setattr('autowsgr.ui.map.panels.sortie.time.sleep', lambda *_: None)
+        pg, recognize, click = self._page([7, 7, 7, 9, 9, 9, 9, 9, 9])
+
+        assert pg.navigate_to_chapter(9) == 9
+
+        click.assert_called_once_with(2)
+        assert recognize.call_count == 9
+
+    def test_unstable_first_read_on_target_is_confirmed_again(
+        self, monkeypatch: pytest.MonkeyPatch
+    ):
+        """首轮采样抖动 (不稳定) 时不提前返回, 走原二次确认。"""
+        monkeypatch.setattr('autowsgr.ui.map.panels.sortie.time.sleep', lambda *_: None)
+        pg, recognize, click = self._page([9, 8, 9, 9, 9, 9, 9, 9, 9])
+
+        assert pg.navigate_to_chapter(9) == 9
+
+        click.assert_not_called()
+        assert recognize.call_count >= 6

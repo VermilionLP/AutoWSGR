@@ -1,0 +1,185 @@
+    <!-- 总览页 -->
+    <section id="page-main" class="page active">
+      <div class="main-layout">
+        <header class="page-header main-header">
+          <div class="main-header-title">
+            <h1 class="page-title">总览</h1>
+            <p class="page-subtitle" id="main-date-line">每日额度 00:00 重置</p>
+          </div>
+          <div class="main-header-actions">
+            <span class="run-state-pill" id="main-run-state" data-state="idle">
+              <span class="run-state-dot" aria-hidden="true"></span>
+              <span id="main-run-state-text">空闲</span>
+            </span>
+            <button class="btn btn-danger" id="btn-stop-task" type="button" style="display:none"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg><span class="btn-label">停止任务</span> <span class="kbd">Esc</span></button>
+            <button class="btn btn-primary" id="btn-start-queue" type="button" style="display:none"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"></path></svg>开始队列 <span class="kbd">Ctrl+Enter</span></button>
+          </div>
+        </header>
+
+        <!-- 当前任务：运行信息 + 当前编队 -->
+        <section
+          class="card current-task-card fleet-preview-card"
+          id="current-fleet-preview-card"
+          aria-label="当前任务"
+        >
+          <div class="card-head">
+            <h3>当前任务</h3>
+            <span class="current-task-tag" id="current-task-tag" hidden></span>
+            <span class="current-task-elapsed" id="current-task-elapsed"></span>
+          </div>
+          <div class="current-task-summary" id="current-task-summary" hidden>
+            <div class="current-task-title">
+              <strong id="current-task-name"></strong>
+              <span id="current-task-meta"></span>
+            </div>
+            <div class="current-task-rounds">
+              <strong id="current-task-rounds"></strong>
+              <span id="current-task-rounds-label">轮次</span>
+            </div>
+          </div>
+          <div class="current-task-track" id="current-task-track" hidden>
+            <div class="current-task-fill" id="current-task-fill"></div>
+          </div>
+          <div class="current-fleet-stage">
+                <div
+                  class="current-fleet-empty"
+                  id="current-fleet-empty"
+                >当前无任务执行</div>
+                <div
+                  class="current-fleet-preview"
+                  id="current-fleet-preview"
+                  role="list"
+                  aria-label="当前运行任务的舰队"
+                  hidden
+                ></div>
+              </div>
+        </section>
+
+        <!-- 执行队列：空闲 / 排队 / 运行 -->
+        <div class="card" id="task-area-card">
+          <div id="task-area-idle">
+            <div class="card-head"><h3>执行队列</h3></div>
+            <p class="idle-text">队列为空。从“最近计划”一键运行，或添加一个出征计划。</p>
+            <div class="idle-actions">
+              <button class="btn btn-primary" id="btn-import-plan" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>添加计划 <span class="kbd">Ctrl+K</span></button>
+            </div>
+          </div>
+          <div id="task-area-queue" style="display:none">
+            <div class="card-head task-area-header">
+              <h3>执行队列</h3>
+              <span class="queue-count" id="task-queue-count"></span>
+              <button class="btn btn-small" id="btn-clear-queue" type="button">清空</button>
+            </div>
+            <div class="task-queue-list" id="task-queue-list"></div>
+            <button class="queue-add-btn" id="btn-queue-add-plan" type="button"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>添加计划 <span class="kbd">Ctrl+K</span></button>
+          </div>
+        </div>
+
+        <!-- 最近计划 -->
+          <div class="card quick-launch-card">
+            <div class="quick-launch-header">
+              <h3>最近计划</h3>
+              <button class="btn btn-small" id="btn-quick-launch-more" type="button" title="从全部出征计划中选择并加入队列">更多计划…</button>
+            </div>
+            <div class="quick-launch-list" id="quick-launch-list"></div>
+          </div>
+
+        <!-- 今日出征 -->
+              <section
+                class="card daily-sortie-stats"
+                id="daily-sortie-stats"
+                aria-label="今日出征统计"
+              >
+                <div class="daily-sortie-heading">
+                  <h3>今日出征</h3>
+                  <span>每日 00:00 清空</span>
+                </div>
+                <div class="daily-sortie-summary">
+                  <div class="daily-sortie-metric">
+                    <span>战斗</span>
+                    <strong id="daily-battle-count">-</strong>
+                  </div>
+                  <div class="daily-sortie-metric daily-repair-metric">
+                    <strong>
+                      快修 <b id="daily-quick-repair-count">-</b>
+                      · 泡澡 <b id="daily-bath-repair-count">-</b>
+                    </strong>
+                  </div>
+                  <div class="daily-sortie-metric">
+                    <span>战利品</span>
+                    <strong id="daily-loot-count">-</strong>
+                  </div>
+                  <button
+                    class="daily-sortie-metric daily-ship-toggle"
+                    id="daily-ship-toggle"
+                    type="button"
+                    aria-expanded="false"
+                    aria-controls="daily-ship-details"
+                  >
+                    <span>捞船</span>
+                    <strong id="daily-ship-count">-</strong>
+                  </button>
+                  <div class="daily-sortie-metric">
+                    <span>远征</span>
+                    <strong id="daily-expedition-count">-</strong>
+                  </div>
+                </div>
+                <div class="daily-grade-row" aria-label="战果等级统计">
+                  <span>SS <b id="daily-grade-ss">-</b></span>
+                  <span>S <b id="daily-grade-s">-</b></span>
+                  <span>A <b id="daily-grade-a">-</b></span>
+                  <span>B <b id="daily-grade-b">-</b></span>
+                  <span>C <b id="daily-grade-c">-</b></span>
+                  <span>D <b id="daily-grade-d">-</b></span>
+                </div>
+                <div
+                  class="daily-drop-notice"
+                  id="daily-drop-notice"
+                  role="status"
+                  aria-live="polite"
+                  hidden
+                ></div>
+                <div
+                  class="daily-ship-details"
+                  id="daily-ship-details"
+                  hidden
+                >
+                  <div class="daily-ship-details-title">今日舰船掉落</div>
+                  <div
+                    class="daily-ship-drop-list"
+                    id="daily-ship-drop-list"
+                  ></div>
+                </div>
+              </section>
+
+        <!-- 快捷操作 -->
+        <section class="card quick-ops-card" aria-label="快捷操作">
+          <div class="card-head">
+            <h3>快捷操作</h3>
+            <span class="ops-status" id="ops-status"></span>
+          </div>
+          <div class="quick-ops-grid">
+            <button class="btn ops-btn" id="btn-ops-expedition" title="收取所有已完成的远征"><svg class="icon icon-info" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20h20"></path><path d="M5 20l2-8h10l2 8"></path><path d="M12 4v8"></path></svg>收取远征</button>
+            <button class="btn ops-btn" id="btn-ops-reward" title="收取每日奖励"><svg class="icon icon-accent" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"></rect><path d="M12 8v13"></path><path d="M3 12h18"></path><path d="M12 8c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1"></path></svg>收取奖励</button>
+            <button class="btn ops-btn" id="btn-ops-build-collect" title="收取已完成的建造"><svg class="icon icon-success" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"></path></svg>收取建造</button>
+            <button class="btn ops-btn" id="btn-ops-cook" title="食堂烹饪"><svg class="icon icon-warning" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16a1 1 0 0 1 1 1 8 8 0 0 1-8 8h-2a8 8 0 0 1-8-8 1 1 0 0 1 1-1z"></path><path d="M8 7c0-1 1-1 1-2M12 7c0-1 1-1 1-2M16 7c0-1 1-1 1-2"></path></svg>食堂烹饪</button>
+            <button class="btn ops-btn" id="btn-ops-repair" title="浴室快速修理"><svg class="icon icon-info" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16v3a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"></path><path d="M6 12V5a2 2 0 0 1 4 0"></path></svg>浴室修理</button>
+            <button class="btn ops-btn" id="btn-ops-intensify" title="自动强化"><svg class="icon icon-accent" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8-4.3-4.1 5.9-.9z"></path></svg>自动强化</button>
+          </div>
+          <div class="quick-tasklist">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h12"></path></svg>
+            <span class="quick-tasklist-summary" id="quick-tasklist-summary">任务列表 · 0 项</span>
+            <button class="btn-link" id="btn-quick-tg-load-all" type="button">全部加入队列</button>
+            <button class="btn-link" id="btn-quick-tg-edit" type="button">编辑</button>
+          </div>
+        </section>
+
+        <!-- 最新日志 -->
+        <button class="card latest-log-strip" id="latest-log-strip" type="button" title="打开日志页">
+          <span class="latest-log-time" id="latest-log-time">--:--:--</span>
+          <span class="latest-log-channel" id="latest-log-channel" hidden></span>
+          <span class="latest-log-message" id="latest-log-message">暂无日志</span>
+          <span class="latest-log-more">查看日志 →</span>
+        </button>
+      </div>
+    </section>

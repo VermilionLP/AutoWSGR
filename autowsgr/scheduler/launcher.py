@@ -26,6 +26,7 @@
 from __future__ import annotations
 
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from autowsgr.context import GameContext
@@ -231,7 +232,15 @@ class Launcher:
             完全就绪的游戏上下文。
         """
         self.load_config()
-        self.connect()
+        # OCR 引擎加载 (数秒) 与连接模拟器互不依赖, 并行进行。
+        # 连接失败时立即报错, 不等 OCR 加载完。
+        pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix='ocr-init')
+        ocr_future = pool.submit(self.create_ocr)
+        try:
+            self.connect()
+        finally:
+            pool.shutdown(wait=False)
+        ocr_future.result()
         ctx = self.build_context()
         if ensure_game:
             self.ensure_ready(ctx)

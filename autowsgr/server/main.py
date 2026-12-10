@@ -6,6 +6,7 @@
 - routes/game.py    — /api/game/*       游戏状态查询
 - routes/ops.py     — /api/expedition/* /api/build/* 等操作
 - routes/health.py  — /api/health       健康检查
+- routes/scheduler.py — /api/scheduler/* 后端任务调度器, WS /ws/events 调度事件流
 
 WebSocket 端点保留在此文件:
 - WS  /ws/logs  — 实时日志流
@@ -18,14 +19,18 @@ WebSocket 端点保留在此文件:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
+import threading
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from autowsgr.infra.logger import get_logger
+from autowsgr.server.errors import ApiHTTPException, api_error_body
 from autowsgr.server.task_manager import task_manager
 from autowsgr.server.ws_manager import ws_manager
 
@@ -56,17 +61,44 @@ def get_context() -> Any:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 
+def _preload_ocr_dependencies() -> None:
+    """后台预先导入 easyocr / torch (约 7 秒)。
+
+    OCR 模块已改为按需导入, HTTP 服务不必等它; 这里趁 GUI 连接、连接模拟器的
+    空档在后台线程先导入, 真正创建 OCR 引擎时就不用再等。导入失败不影响服务,
+    创建引擎时会再次导入并报告错误。
+    """
+
+    def _run() -> None:
+        try:
+            import easyocr  # noqa: F401
+        except Exception as exc:
+            _log.debug('[Server] 预加载 OCR 依赖失败: {}', exc)
+
+    threading.Thread(target=_run, name='ocr-preload', daemon=True).start()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):  # noqa: ARG001
     """应用生命周期管理。"""
     # 启动时: 设置事件循环引用
     loop = asyncio.get_running_loop()
     task_manager.set_loop(loop)
+    from autowsgr.server.routes.scheduler import scheduler_service
+
+    scheduler_service.events.bind_loop(loop)
+    log_sink_id = scheduler_service.install_log_sink()
     _log.info('[Server] HTTP Server 已启动')
+    _preload_ocr_dependencies()
 
     yield
 
     # 关闭时: 清理资源
+    from loguru import logger
+
+    scheduler_service.deactivate()
+    with contextlib.suppress(ValueError):
+        logger.remove(log_sink_id)
     if _ctx is not None:
         _log.info('[Server] 断开模拟器连接')
     _log.info('[Server] HTTP Server 已关闭')
@@ -96,8 +128,16 @@ app.add_middleware(
 from autowsgr.server.routes.game import router as game_router  # noqa: E402
 from autowsgr.server.routes.health import router as health_router  # noqa: E402
 from autowsgr.server.routes.ops import router as ops_router  # noqa: E402
+from autowsgr.server.routes.scheduler import router as scheduler_router  # noqa: E402
+from autowsgr.server.routes.scheduler import ws_router as scheduler_ws_router  # noqa: E402
 from autowsgr.server.routes.system import router as system_router  # noqa: E402
 from autowsgr.server.routes.task import router as task_router  # noqa: E402
+
+
+@app.exception_handler(ApiHTTPException)
+async def _api_http_exception_handler(_request: Request, exc: ApiHTTPException) -> JSONResponse:
+    """带错误码的 HTTP 错误：状态码与 ``detail`` 不变，附加 ``code`` / ``hint``。"""
+    return JSONResponse(status_code=exc.status_code, content=api_error_body(exc))
 
 
 app.include_router(system_router)
@@ -105,6 +145,43 @@ app.include_router(task_router)
 app.include_router(game_router)
 app.include_router(ops_router)
 app.include_router(health_router)
+app.include_router(scheduler_router)
+app.include_router(scheduler_ws_router)
+
+
+def _openapi_with_scheduler_events() -> dict[str, Any]:
+    """在 OpenAPI 中附带 ``/ws/events`` 的事件模型 ``SchedulerEvent``。
+
+    WebSocket 不出现在 OpenAPI 路径中，这里把事件联合类型注册为组件，
+    让 GUI 能从 ``contracts/openapi.json`` 生成事件类型。
+    """
+    if app.openapi_schema:
+        return app.openapi_schema
+    from fastapi.openapi.utils import get_openapi
+    from pydantic import TypeAdapter
+
+    from autowsgr.scheduler.service.models import SchedulerEvent
+
+    schema = get_openapi(
+        title=app.title,
+        version=app.version,
+        description=app.description,
+        routes=app.routes,
+    )
+    components = schema.setdefault('components', {}).setdefault('schemas', {})
+    event_schema = TypeAdapter(SchedulerEvent).json_schema(
+        ref_template='#/components/schemas/{model}',
+        mode='serialization',
+    )
+    for name, definition in event_schema.pop('$defs', {}).items():
+        components.setdefault(name, definition)
+    event_schema['description'] = 'WebSocket /ws/events 推送的调度事件'
+    components['SchedulerEvent'] = event_schema
+    app.openapi_schema = schema
+    return schema
+
+
+app.openapi = _openapi_with_scheduler_events  # type: ignore[method-assign]
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

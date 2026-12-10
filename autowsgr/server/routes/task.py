@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Annotated, Any
 
 from fastapi import APIRouter, HTTPException
 from pydantic import Discriminator
 
 from autowsgr.infra.logger import get_logger
 from autowsgr.server.device_lease import DeviceOperationBusyError
+from autowsgr.server.errors import api_error
 from autowsgr.server.schemas import (
     ApiResponse,
     CampaignRequest,
@@ -28,6 +30,12 @@ from autowsgr.server.task_manager import TaskOutcome, task_manager
 from ..main import get_context, lifecycle_lock
 
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from autowsgr.server.task_manager import TaskInfo
+
+
 _log = get_logger('server')
 
 router = APIRouter(prefix='/api/task', tags=['task'])
@@ -44,12 +52,12 @@ async def task_start(request: TaskRequestUnion) -> ApiResponse:  # type: ignore[
     """启动任务 (异步执行，立即返回)。"""
     async with lifecycle_lock:
         if task_manager.is_running:
-            raise HTTPException(status_code=409, detail='已有任务正在运行')
+            raise api_error(409, '已有任务正在运行')
 
         try:
             ctx = get_context()
         except RuntimeError as e:
-            raise HTTPException(status_code=503, detail=str(e)) from e
+            raise api_error(503, e) from e
 
         ctx.stop_event = task_manager.stop_event
 
@@ -67,7 +75,7 @@ async def task_start(request: TaskRequestUnion) -> ApiResponse:  # type: ignore[
             else:
                 raise HTTPException(status_code=400, detail='未知的任务类型')
         except DeviceOperationBusyError as error:
-            raise HTTPException(status_code=409, detail=str(error)) from error
+            raise api_error(409, error) from error
 
 
 @router.post('/stop', response_model=ApiResponse)
@@ -106,8 +114,102 @@ async def task_status() -> ApiResponse[TaskStatusResponse]:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 
+@dataclass(frozen=True)
+class _PreparedTask:
+    """一个可交给 ``TaskManager`` 执行的任务。"""
+
+    task_type: str
+    total_rounds: int
+    executor: Callable[[Any], TaskOutcome]
+
+
+def _build_executor(ctx: Any, request: Any) -> _PreparedTask:
+    if isinstance(request, NormalFightRequest):
+        return _build_normal_fight(ctx, request)
+    if isinstance(request, EventFightRequest):
+        return _build_event_fight(ctx, request)
+    if isinstance(request, CampaignRequest):
+        return _build_campaign(ctx, request)
+    if isinstance(request, ExerciseRequest):
+        return _build_exercise(ctx, request)
+    if isinstance(request, DecisiveRequest):
+        return _build_decisive(ctx, request)
+    raise ValueError('未知的任务类型')
+
+
+def _launch(
+    prepared: _PreparedTask,
+    *,
+    on_finished: Callable[[TaskInfo], None] | None = None,
+    on_progress: Callable[[dict[str, Any]], None] | None = None,
+) -> str:
+    listeners: dict[str, Any] = {}
+    if on_finished is not None:
+        listeners['on_finished'] = on_finished
+    if on_progress is not None:
+        listeners['on_progress'] = on_progress
+    return task_manager.start_task(
+        task_type=prepared.task_type,
+        total_rounds=prepared.total_rounds,
+        executor=prepared.executor,
+        **listeners,
+    )
+
+
+def launch_task(
+    ctx: Any,
+    request: Any,
+    *,
+    on_finished: Callable[[TaskInfo], None] | None = None,
+    on_progress: Callable[[dict[str, Any]], None] | None = None,
+) -> str:
+    """在进程内启动任务 (供后端调度器使用，与 ``POST /api/task/start`` 共用 executor)。
+
+    调用方须持有 ``lifecycle_lock`` 并已确认没有运行中的任务。
+    """
+    ctx.stop_event = task_manager.stop_event
+    return _launch(
+        _build_executor(ctx, request),
+        on_finished=on_finished,
+        on_progress=on_progress,
+    )
+
+
+def _started(task_id: str) -> ApiResponse:
+    return ApiResponse(
+        success=True,
+        data={'task_id': task_id, 'status': 'running'},
+        message='任务已启动',
+    )
+
+
 async def _start_normal_fight(ctx: Any, request: NormalFightRequest) -> ApiResponse:
     """启动常规战任务。"""
+    return _started(_launch(_build_normal_fight(ctx, request)))
+
+
+async def _start_event_fight(ctx: Any, request: EventFightRequest) -> ApiResponse:
+    """启动活动战任务。"""
+    return _started(_launch(_build_event_fight(ctx, request)))
+
+
+async def _start_campaign(ctx: Any, request: CampaignRequest) -> ApiResponse:
+    """启动战役任务。"""
+    return _started(_launch(_build_campaign(ctx, request)))
+
+
+async def _start_exercise(ctx: Any, request: ExerciseRequest) -> ApiResponse:
+    """启动演习任务。"""
+    return _started(_launch(_build_exercise(ctx, request)))
+
+
+async def _start_decisive(ctx: Any, request: DecisiveRequest) -> ApiResponse:
+    """启动决战任务。"""
+    return _started(_launch(_build_decisive(ctx, request)))
+
+
+def _build_normal_fight(ctx: Any, request: NormalFightRequest) -> _PreparedTask:
+    """构建常规战 executor。"""
     from autowsgr.combat import CombatPlan
     from autowsgr.ops import run_normal_fight
 
@@ -146,21 +248,11 @@ async def _start_normal_fight(ctx: Any, request: NormalFightRequest) -> ApiRespo
 
         return TaskOutcome.from_results(results)
 
-    task_id = task_manager.start_task(
-        task_type='normal_fight',
-        total_rounds=request.times,
-        executor=executor,
-    )
-
-    return ApiResponse(
-        success=True,
-        data={'task_id': task_id, 'status': 'running'},
-        message='任务已启动',
-    )
+    return _PreparedTask('normal_fight', request.times, executor)
 
 
-async def _start_event_fight(ctx: Any, request: EventFightRequest) -> ApiResponse:
-    """启动活动战任务。"""
+def _build_event_fight(ctx: Any, request: EventFightRequest) -> _PreparedTask:
+    """构建活动战 executor。"""
     from autowsgr.combat import CombatPlan
     from autowsgr.ops import run_event_fight
 
@@ -203,21 +295,11 @@ async def _start_event_fight(ctx: Any, request: EventFightRequest) -> ApiRespons
 
         return TaskOutcome.from_results(results)
 
-    task_id = task_manager.start_task(
-        task_type='event_fight',
-        total_rounds=request.times,
-        executor=executor,
-    )
-
-    return ApiResponse(
-        success=True,
-        data={'task_id': task_id, 'status': 'running'},
-        message='任务已启动',
-    )
+    return _PreparedTask('event_fight', request.times, executor)
 
 
-async def _start_campaign(ctx: Any, request: CampaignRequest) -> ApiResponse:
-    """启动战役任务。"""
+def _build_campaign(ctx: Any, request: CampaignRequest) -> _PreparedTask:
+    """构建战役 executor。"""
     from autowsgr.ops import CampaignRunner
 
     def executor(_task_info: Any) -> TaskOutcome:
@@ -247,21 +329,11 @@ async def _start_campaign(ctx: Any, request: CampaignRequest) -> ApiResponse:
 
         return TaskOutcome.from_results(results)
 
-    task_id = task_manager.start_task(
-        task_type='campaign',
-        total_rounds=request.times,
-        executor=executor,
-    )
-
-    return ApiResponse(
-        success=True,
-        data={'task_id': task_id, 'status': 'running'},
-        message='任务已启动',
-    )
+    return _PreparedTask('campaign', request.times, executor)
 
 
-async def _start_exercise(ctx: Any, request: ExerciseRequest) -> ApiResponse:
-    """启动演习任务。"""
+def _build_exercise(ctx: Any, request: ExerciseRequest) -> _PreparedTask:
+    """构建演习 executor。"""
     from autowsgr.ops import ExerciseRunner
 
     def executor(_task_info: Any) -> TaskOutcome:
@@ -276,21 +348,11 @@ async def _start_exercise(ctx: Any, request: ExerciseRequest) -> ApiResponse:
         except Exception as e:
             return TaskOutcome.from_results([{'round': 1, 'success': False, 'error': str(e)}])
 
-    task_id = task_manager.start_task(
-        task_type='exercise',
-        total_rounds=1,
-        executor=executor,
-    )
-
-    return ApiResponse(
-        success=True,
-        data={'task_id': task_id, 'status': 'running'},
-        message='任务已启动',
-    )
+    return _PreparedTask('exercise', 1, executor)
 
 
-async def _start_decisive(ctx: Any, request: DecisiveRequest) -> ApiResponse:
-    """启动决战任务。"""
+def _build_decisive(ctx: Any, request: DecisiveRequest) -> _PreparedTask:
+    """构建决战 executor。"""
     from autowsgr.infra import DecisiveConfig
     from autowsgr.ops import DecisiveController
 
@@ -337,14 +399,4 @@ async def _start_decisive(ctx: Any, request: DecisiveRequest) -> ApiResponse:
 
         return TaskOutcome.from_results(results, error=task_error)
 
-    task_id = task_manager.start_task(
-        task_type='decisive',
-        total_rounds=request.decisive_rounds,
-        executor=executor,
-    )
-
-    return ApiResponse(
-        success=True,
-        data={'task_id': task_id, 'status': 'running'},
-        message='任务已启动',
-    )
+    return _PreparedTask('decisive', request.decisive_rounds, executor)

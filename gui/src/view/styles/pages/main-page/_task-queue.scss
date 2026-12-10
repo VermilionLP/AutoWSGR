@@ -1,0 +1,211 @@
+/* ═══ 统一任务区域 ═══ */
+#task-area-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#task-area-queue {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.task-area-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.task-area-header h3 {
+  margin: 0;
+}
+
+.task-area-header .queue-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 0;
+}
+
+#btn-stop-task {
+  min-width: 64px;
+  font-weight: 700;
+}
+
+#btn-stop-task.is-stopping,
+#btn-stop-task.is-stopping:disabled {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 72px;
+  border-color: #e67700;
+  background: #f08c00;
+  color: #fff;
+  cursor: wait;
+  opacity: 1;
+  box-shadow: 0 2px 7px rgb(240 140 0 / 35%);
+}
+
+#btn-stop-task.is-stopping::before {
+  width: 8px;
+  height: 8px;
+  border: 2px solid rgb(255 255 255 / 55%);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: task-stop-spin 0.8s linear infinite;
+  content: '';
+}
+
+@keyframes task-stop-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ═══ 任务队列 ═══ */
+.task-queue-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.task-queue-item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  line-height: 1.2;
+  transition: background 0.15s;
+  cursor: grab;
+  border-bottom: 1px solid transparent;
+}
+
+.tq-main-row {
+  display: flex;
+  align-items: center;
+  min-height: 20px;
+}
+
+.task-queue-item:hover {
+  background: var(--bg-hover);
+}
+
+.task-queue-item.tq-dragging {
+  opacity: 0.5;
+  background: var(--accent-subtle);
+}
+
+.task-queue-item.tq-drag-over {
+  border-top: 2px solid var(--accent);
+}
+
+.tq-drag-handle {
+  color: var(--text-muted);
+  cursor: grab;
+  font-size: 12px;
+  flex-shrink: 0;
+  user-select: none;
+  line-height: 1;
+  margin-right: 5px;
+}
+
+.tq-drag-handle:active { cursor: grabbing; }
+
+.task-queue-item + .task-queue-item {
+  margin-top: 1px;
+}
+
+.task-queue-item .tq-name {
+  flex: 1;
+  font-weight: 500;
+}
+
+.task-queue-item .tq-priority {
+  color: var(--text-muted);
+  font-size: 12px;
+  padding: 1px 5px;
+  background: var(--bg-inset);
+  border-radius: var(--radius-pill);
+  margin-left: 6px;
+}
+
+.task-queue-item .tq-remove {
+  margin-left: 5px;
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  border-radius: 50%;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 12px;
+  transition: all 0.15s;
+}
+
+.task-queue-item .tq-remove:hover {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+
+/* ── 正在运行的任务 ── */
+.task-queue-item.tq-running {
+  background: color-mix(in srgb, var(--accent-subtle) 68%, transparent);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  position: relative;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.task-queue-item.tq-running .tq-name {
+  color: var(--accent-text);
+}
+
+.tq-progress {
+  font-size: 12px;
+  font-family: "Cascadia Code", "Consolas", monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-text);
+  margin-left: 6px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.tq-progress-track {
+  margin-top: 3px;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-inset) 82%, transparent);
+  overflow: hidden;
+}
+
+.tq-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 72%, #ffffff 28%) 100%);
+  transition: width 0.25s ease;
+}
+
+/* 实时资源计数（后端出征面板 OCR） */
+.tq-acquisition {
+  font-size: 12px;
+  font-family: "Cascadia Code", "Consolas", monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  margin-left: 6px;
+  padding: 1px 5px;
+  background: var(--bg-inset);
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+  white-space: nowrap;
+}

@@ -1,0 +1,254 @@
+# GUI 发布 — 构建内置后端的 Windows 安装包并发布到本仓库的 GitHub Releases。
+#
+# 推送 v* tag 触发（tag 指向 refactor/unified-suite 或后续发布分支上的提交）。
+# 本 fork 的 main 每 6 小时被上游同步强制覆盖，因此发布不依赖 main；
+# workflow_dispatch 只有在本文件也存在于默认分支时才会出现在界面上。
+name: GUI Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Create GitHub Releases after all gates pass'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    working-directory: gui
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Determine version
+        id: version
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $ver = "${{ github.ref_name }}" -replace '^v', ''
+          } else {
+            $pkg = Get-Content package.json | ConvertFrom-Json
+            $ver = $pkg.version
+          }
+          if ($ver -match '^\d+\.\d+\.\d+$') {
+            $channel = 'latest'
+            $prerelease = 'false'
+          } elseif ($ver -match '^\d+\.\d+\.\d+-alpha(?:\.\d+)?$') {
+            $channel = 'alpha'
+            $prerelease = 'true'
+          } else {
+            throw "发布版本 $ver 必须是 X.Y.Z 或 X.Y.Z-alpha[.N]"
+          }
+          echo "VERSION=$ver" >> $env:GITHUB_OUTPUT
+          echo "CHANNEL=$channel" >> $env:GITHUB_OUTPUT
+          echo "PRERELEASE=$prerelease" >> $env:GITHUB_OUTPUT
+          echo "Resolved release version: $ver ($channel)"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: gui/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify checked-in release version
+        shell: pwsh
+        run: |
+          $pkg = Get-Content package.json | ConvertFrom-Json
+          $lockVersion = node -p "require('./package-lock.json').version"
+          if ($LASTEXITCODE -ne 0) {
+            throw "无法读取 package-lock.json 版本"
+          }
+          $lockRootVersion = node -p "require('./package-lock.json').packages[''].version"
+          if ($LASTEXITCODE -ne 0) {
+            throw "无法读取 package-lock.json 根包版本"
+          }
+          if ($pkg.version -ne "${{ steps.version.outputs.VERSION }}") {
+            throw "package.json 版本与 tag 不一致"
+          }
+          if ($lockVersion -ne $pkg.version -or $lockRootVersion -ne $pkg.version) {
+            throw "package-lock.json 版本与 package.json 不一致"
+          }
+          $expectedChannel = "${{ steps.version.outputs.CHANNEL }}"
+          if ($expectedChannel -notin @('latest', 'alpha')) {
+            throw "发布频道无效: $expectedChannel"
+          }
+
+      - name: Preflight release destinations
+        if: github.event_name != 'workflow_dispatch' || inputs.publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = "${{ steps.version.outputs.VERSION }}"
+          $releases = gh api `
+            "repos/${{ github.repository }}/releases?per_page=100" |
+            ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) {
+            throw "无法读取当前仓库 Release 列表"
+          }
+          if ($releases.tag_name -contains "v$version") {
+            throw "当前仓库已存在 v$version Release"
+          }
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v8.1.0
+        with:
+          enable-cache: true
+
+      - name: Install in-repo backend for release gates
+        working-directory: .
+        run: uv sync
+
+      - name: Run backend tests
+        working-directory: .
+        run: uv run pytest -q -n auto
+
+      - name: Run stable release gates
+        shell: pwsh
+        env:
+          AUTOWSGR_REPO: ${{ github.workspace }}
+          AUTOWSGR_PYTHON: ${{ github.workspace }}/.venv/Scripts/python.exe
+        run: |
+          Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
+          npm run test:build
+          npm run check:maps
+          npm run check:fleet-types
+          node scripts/test-ship-library-contract.js
+          npm run test:migrations
+          npm run test:main-services
+          npm run test:main-ipc
+          npm run test:scheduler-domain
+          npm run test:fleet-domain
+          npm run test:settings
+          npm run test:python-environment
+          npm run test:backend-distribution
+          npm run test:event-resources
+          npm run test:plan-management-delete
+          npm run test:daily-sortie-stats
+          npm run test:ship-library-updater
+          npm run test:ocr-log-analyzer
+          npm run test:map-intel
+          node scripts/tests/test-api-contract.js
+
+      - name: Build & Package
+        env:
+          AUTOWSGR_OCR_MIRROR: github
+        run: npm run dist
+
+      - name: List release artifacts
+        shell: pwsh
+        run: Get-ChildItem -Path release -Recurse -File | Select-Object FullName, Length
+
+      - name: Verify packaged runtime and resources
+        run: npm run test:release-package
+        env:
+          AUTOWSGR_RELEASE_VERSION: ${{ steps.version.outputs.VERSION }}
+
+      - name: Verify update channel metadata
+        shell: pwsh
+        run: |
+          $channel = "${{ steps.version.outputs.CHANNEL }}"
+          $releaseRoot = Join-Path release $channel
+          $expected = Join-Path $releaseRoot "$channel.yml"
+          if (-not (Test-Path $expected)) {
+            throw "缺少 $channel 更新清单: $expected"
+          }
+          @('latest', 'alpha', 'beta', 'dev') |
+            Where-Object { $_ -ne $channel } |
+            ForEach-Object {
+              $unexpected = Join-Path $releaseRoot "$_.yml"
+              if (Test-Path $unexpected) {
+                throw "发布产物混入其他频道清单: $unexpected"
+              }
+            }
+
+      - name: Create Alpha Release
+        if: >-
+          steps.version.outputs.CHANNEL == 'alpha'
+          && (github.event_name != 'workflow_dispatch' || inputs.publish)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.VERSION }}
+          name: AutoWSGR v${{ steps.version.outputs.VERSION }}
+          prerelease: true
+          generate_release_notes: true
+          files: |
+            gui/release/alpha/AutoWSGR-GUI-Setup-*.exe
+            gui/release/alpha/*.exe.blockmap
+            gui/release/alpha/alpha.yml
+          body: |
+            ## AutoWSGR v${{ steps.version.outputs.VERSION }}（测试版）
+
+            本版本使用 `alpha` 更新频道。安装包已内置 Python、AutoWSGR 后端、全部依赖和 OCR 模型，首次启动无需联网安装。
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create Stable Release
+        if: >-
+          steps.version.outputs.CHANNEL == 'latest'
+          && (github.event_name != 'workflow_dispatch' || inputs.publish)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.VERSION }}
+          name: AutoWSGR v${{ steps.version.outputs.VERSION }}
+          prerelease: false
+          draft: true
+          generate_release_notes: true
+          files: |
+            gui/release/latest/AutoWSGR-GUI-Setup-*.exe
+            gui/release/latest/*.exe.blockmap
+            gui/release/latest/latest.yml
+          body: |
+            ## AutoWSGR v${{ steps.version.outputs.VERSION }}
+
+            GUI 与后端合并为一个程序，同一版本号发布。
+
+            ### 安装
+            1. 下载 `AutoWSGR-GUI-Setup-*.exe` 并运行
+            2. 安装包已内置 Python 3.12、AutoWSGR 后端、全部依赖和 OCR 模型，首次启动无需联网安装
+            3. 安装在当前用户目录下，无需管理员权限
+
+            ### 从 2.x 升级
+            - 直接运行本安装包覆盖安装；设置、计划和舰队保存在用户数据目录，不受影响
+            - 旧版本的自动更新来源不同，不会自动收到本版本，需手动安装一次
+
+            ### 系统要求
+            - Windows 10/11 x64
+            - OCR 使用 CPU 运行
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish verified Stable release
+        if: >-
+          steps.version.outputs.CHANNEL == 'latest'
+          && (github.event_name != 'workflow_dispatch' || inputs.publish)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = "${{ steps.version.outputs.VERSION }}"
+          gh release edit "v$version" `
+            --repo "${{ github.repository }}" `
+            --draft=false `
+            --latest

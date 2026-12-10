@@ -265,6 +265,12 @@ def handle_daily_overlays(ctx: GameContext) -> None:
             time.sleep(_OVERLAY_DISMISS_WAIT)
             continue
 
+        # 第一次检查就没有任何浮层、且主页面干净: 确认框只会跟在签到等浮层之后
+        # 出现, 不必再等满确认超时 (启动时省约 3 秒)。
+        if attempt == 0 and page.is_clean_main_page():
+            _log.info('[Startup] 主页面无浮层, 跳过确认弹窗兜底')
+            return
+
         # ② 确认弹窗兜底: 检测不到浮层签名, 但可能有「确认」按钮
         #    (如签到奖励确认、二次确认) — 用确认模板轮子点掉
         from autowsgr.ui.utils import confirm_operation

@@ -146,6 +146,15 @@ class MainPage:
 
     # ── 浮层处理 ──────────────────────────────────────────────────────────
 
+    def is_clean_main_page(self) -> bool:
+        """截图确认处于没有浮层的主页面 (基础模板以 0.95 高置信命中)。"""
+        screen = self._ctrl.screenshot()
+        if detect_overlay(screen) is not None:
+            return False
+        return (
+            ImageChecker.find_template(screen, Templates.MainPage.MAIN, confidence=0.95) is not None
+        )
+
     def dismiss_current_overlay(self) -> bool:
         """检测并消除当前浮层。返回 ``True`` 表示已处理。"""
         screen = self._ctrl.screenshot()

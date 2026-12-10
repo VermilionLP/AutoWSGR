@@ -30,6 +30,15 @@ MAX_IDENTIFY_ATTEMPTS: int = 5
 IDENTIFY_INTERVAL: float = 1.0
 """页面识别重试间隔 (秒)。"""
 
+MAX_PREP_ESCAPES: int = 3
+"""单次导航中从导航图外页面 (出征准备页 / 决战地图) 退出的最多次数。"""
+
+PREP_ESCAPE_WAIT: float = 1.5
+"""从出征准备页点返回后等待画面切换的时间 (秒)。"""
+
+DECISIVE_EXIT_DIALOG_TIMEOUT: float = 5.0
+"""决战地图点击撤退按钮后等待确认退出弹窗的上限 (秒)。"""
+
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # 页面识别
@@ -79,6 +88,71 @@ def identify_current_page(
     return None
 
 
+def _escape_battle_prep(ctx: GameContext) -> bool:
+    """当前停在出征准备页时点一次返回箭头退出, 返回是否执行了退出。
+
+    出征准备页 (BATTLE_PREP) 不在导航图中, 识别器也未注册, 因此导航起点落在
+    该页时 :func:`identify_current_page` 必然返回 ``None``。常见于上一轮任务在
+    准备页内失败 (如换船失败) 后直接结束 (实机 2026-12-09)。该页左上角返回
+    箭头会退回进入它之前的页面 (地图/活动/演习等), 退出后即可重新识别。
+    """
+    from autowsgr.ui.battle import BattlePreparationPage
+    from autowsgr.ui.battle.constants import CLICK_BACK
+
+    if not BattlePreparationPage.is_current_page(ctx.ctrl.screenshot()):
+        return False
+    _log.warning('[OPS] 当前停在出征准备页 (不在导航图中), 点击返回退出后重新识别')
+    ctx.ctrl.click(*CLICK_BACK)
+    time.sleep(PREP_ESCAPE_WAIT)
+    return True
+
+
+def _escape_decisive_map(ctx: GameContext) -> bool:
+    """当前停在决战地图页时「暂离」(保存进度) 回到决战总览, 返回是否执行了退出。
+
+    决战地图页不在导航图中。决战在出征准备页内失败后, 下一轮导航会先从准备页
+    返回到决战地图, 再无法识别而中止 (实机 2026-12-10 23:56, 之后连续失败直到
+    队列暂停)。暂离保留进度, 决战总览入口显示「挑战中」, 下一轮可以继续。
+    """
+    from autowsgr.ui.decisive.overlay import (
+        CLICK_LEAVE,
+        CLICK_RETREAT_BUTTON,
+        is_confirm_exit,
+        is_decisive_map_page,
+    )
+
+    if not is_decisive_map_page(ctx.ctrl.screenshot()):
+        return False
+    _log.warning('[OPS] 当前停在决战地图 (不在导航图中), 暂离保存进度后重新识别')
+    ctx.ctrl.click(*CLICK_RETREAT_BUTTON)
+    deadline = time.monotonic() + DECISIVE_EXIT_DIALOG_TIMEOUT
+    while not is_confirm_exit(ctx.ctrl.screenshot()):
+        if time.monotonic() >= deadline:
+            _log.warning('[OPS] 未出现确认退出弹窗, 放弃暂离')
+            return False
+        time.sleep(0.3)
+    ctx.ctrl.click(*CLICK_LEAVE)
+    time.sleep(PREP_ESCAPE_WAIT)
+    return True
+
+
+_ESCAPES = (
+    ('battle_prep', _escape_battle_prep),
+    ('decisive_map', _escape_decisive_map),
+)
+
+
+def _escape_unmapped_page(ctx: GameContext, tried: set[str]) -> str | None:
+    """从导航图外的已知页面退出一步, 返回执行的退出方式; 无可用方式返回 ``None``。
+
+    同一次识别中每种退出方式只尝试一次: 退出后仍停在原页面时不反复点击。
+    """
+    for name, escape in _ESCAPES:
+        if name not in tried and escape(ctx):
+            return name
+    return None
+
+
 def _sync_ctx_page(ctx: GameContext, name: str) -> None:
     """把识别结果同步到 ``ctx.current_page`` (deprecated 字段, server 上报用)。"""
     try:
@@ -114,10 +188,21 @@ def _goto_page(ctx: GameContext, target: str) -> None:
     # {current} + neighbors(current) + {parent} + {target} + neighbors(target),
     # 相比纯邻域机制多纳入 parent, 覆盖回退时序与无入边叶子页 (CHOOSE_SHIP 等)。
     candidates: set[str] | None = None
+    prep_escapes = 0
 
     for step in range(max_steps):
         # 1. 识别 + 对账
         current = identify_current_page(ctx, candidates=candidates)
+        # 出征准备页返回后可能落在决战地图, 所以依次尝试, 直到识别成功或无路可退。
+        tried: set[str] = set()
+        while current is None and prep_escapes < MAX_PREP_ESCAPES:
+            escaped = _escape_unmapped_page(ctx, tried)
+            if escaped is None:
+                break
+            tried.add(escaped)
+            prep_escapes += 1
+            candidates = None
+            current = identify_current_page(ctx)
         if current is None:
             raise NavigationError(
                 f'无法识别当前页面，导航中止 (目标: {target})',

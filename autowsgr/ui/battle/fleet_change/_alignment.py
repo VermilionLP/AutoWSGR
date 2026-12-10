@@ -27,8 +27,92 @@ class _UnresolvedPrimaryError(RuntimeError):
     """连续 OCR 后仍无法确认唯一主选时终止本次换船。"""
 
 
+_UNAVAILABLE_PRIMARY_TTL_S: float = 30 * 60
+"""主选选不上 (船池搜索不到等) 后, 这段时间内直接使用备选, 不再每轮重新搜索。
+
+过期后会再试一次主选, 以免主选只是暂时在修理或被占用。
+"""
+
+
 class FleetAlignmentMixin(FleetSelectionMixin):
     """执行成员替换、清理和排序。"""
+
+    def _unavailable_primary_memory(self) -> dict[str, float] | None:
+        """跨轮次保存在 GameContext 上的 “主选名 → 过期时间 (monotonic)”。"""
+        memory = getattr(getattr(self, '_ctx', None), 'unavailable_primary_ships', None)
+        return memory if isinstance(memory, dict) else None
+
+    def _remember_unavailable_primary(
+        self,
+        selector: FleetSlotRule | None,
+        option: ShipSelector,
+    ) -> None:
+        """主选选不上且该槽位有备选时记住它, 后续轮次直接用备选。"""
+        if selector is None or option != selector.primary or not selector.candidates:
+            return
+        memory = self._unavailable_primary_memory()
+        if memory is None:
+            return
+        memory[option.name] = time.monotonic() + _UNAVAILABLE_PRIMARY_TTL_S
+
+    def _remembered_for_plan(
+        self,
+        selectors: list[FleetSlotRule | None],
+    ) -> set[tuple[int, ShipSelector]]:
+        """本轮规划的初始不可用集合；排除后无法组成舰队时放弃记忆, 按原流程处理。"""
+        remembered = self._remembered_unavailable_primaries(selectors)
+        if remembered and self._plan_target_options(selectors, (), remembered) is None:
+            return set()
+        return remembered
+
+    @staticmethod
+    def _without_present_ships(
+        remembered: set[tuple[int, ShipSelector]],
+        current: Sequence[str | None],
+    ) -> set[tuple[int, ShipSelector]]:
+        """记住的主选若其实已在队中 (例如手动放回), 不再当作不可用。"""
+        present = {
+            identity for name in current if (identity := ship_name_identity(name)) is not None
+        }
+        return {
+            (slot, option)
+            for slot, option in remembered
+            if ship_name_identity(option.name) not in present
+        }
+
+    def _remembered_unavailable_primaries(
+        self,
+        selectors: Sequence[FleetSlotRule | None],
+    ) -> set[tuple[int, ShipSelector]]:
+        """最近选不上的主选 (仍在有效期内), 作为本轮规划的初始不可用集合。"""
+        memory = self._unavailable_primary_memory()
+        if not memory:
+            return set()
+        now = time.monotonic()
+        for name in [name for name, until in memory.items() if until <= now]:
+            del memory[name]
+        remembered: set[tuple[int, ShipSelector]] = set()
+        for slot, selector in enumerate(selectors):
+            if (
+                selector is not None
+                and selector.primary is not None
+                and selector.candidates
+                and selector.primary.name in memory
+            ):
+                remembered.add((slot, selector.primary))
+                _log.info(
+                    "[准备页] 槽位 {} 的主选 '{}' 最近未能选上, {} 分钟内直接使用备选",
+                    slot + 1,
+                    selector.primary.name,
+                    max(
+                        1,
+                        round(
+                            min(memory[selector.primary.name] - now, _UNAVAILABLE_PRIMARY_TTL_S)
+                            / 60
+                        ),
+                    ),
+                )
+        return remembered
 
     @staticmethod
     def _deferred_primary_slots(
@@ -211,6 +295,7 @@ class FleetAlignmentMixin(FleetSelectionMixin):
                 )
 
             unavailable.add((target_slot, primary))
+            self._remember_unavailable_primary(selector, primary)
             locked[target_slot] = fallback
             previous = list(assigned)
             replanned = self._plan_target_options(
@@ -298,6 +383,7 @@ class FleetAlignmentMixin(FleetSelectionMixin):
                     option.name,
                 )
                 unavailable.add((target_slot, option))
+                self._remember_unavailable_primary(selectors[target_slot], option)
                 locked.pop(target_slot, None)
                 verified_slots.discard(target_slot)
                 previous = list(assigned)

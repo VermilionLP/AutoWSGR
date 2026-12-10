@@ -230,3 +230,56 @@ class TestHandleResultModes:
         assert event.event_type.name == 'RESULT'
         assert event.result == 'S'
         assert event.extra == {'mvp': '鲃鱼'}
+
+
+class TestTerminalResult:
+    """战役 / 决战: RESULT 即终态, 点击后回到的战役页不是战斗状态。"""
+
+    def test_leaves_terminal_result_without_extra_clicks(self):
+        """一次点击后整段等待窗口都认不出页面 → 视为已离开, 不再连点。"""
+        host, device, _ = _make_host([None] * 6, end_phase=CombatPhase.RESULT)
+        host._click_result_until_closed(CombatPhase.RESULT)
+        assert device.click.call_count == 1
+
+    def test_terminal_still_retries_while_result_visible(self):
+        """动画未播完 (仍是 RESULT) 时照常立即重试点击。"""
+        host, device, _ = _make_host(
+            [CombatPhase.RESULT, CombatPhase.RESULT, *([None] * 6)],
+            end_phase=CombatPhase.RESULT,
+        )
+        host._click_result_until_closed(CombatPhase.RESULT)
+        assert device.click.call_count == 3
+
+    def test_terminal_clicks_through_late_exp_page(self):
+        """等待窗口内出现经验结算页 → 继续点击跳过, 再离开。"""
+        host, device, _ = _make_host(
+            [None, None, None, CombatPhase.EXP_SETTLEMENT, *([None] * 6)],
+            end_phase=CombatPhase.RESULT,
+            collect_result_info=False,
+        )
+        host._click_result_until_closed(
+            CombatPhase.RESULT, pass_through=(CombatPhase.EXP_SETTLEMENT,)
+        )
+        assert device.click.call_count == 2
+
+    def test_map_mode_unknown_page_still_keeps_clicking(self):
+        """常规地图模式不受影响: 认不出 (过渡帧) 仍在窗口耗尽后继续点击。"""
+        host, device, _ = _make_host(
+            [None, None, None, None, CombatPhase.MAP_PAGE],
+            end_phase=CombatPhase.MAP_PAGE,
+        )
+        host._click_result_until_closed(CombatPhase.RESULT)
+        assert device.click.call_count == 2
+
+    def test_terminal_only_matches_result_follow_up_pages(self):
+        """终态轮询只比对 RESULT / 经验页 / 捞船页, 不再比对地图类模板 (每次轮询更快)。"""
+        host, _, recognizer = _make_host([None] * 6, end_phase=CombatPhase.RESULT)
+        host._click_result_until_closed(
+            CombatPhase.RESULT, pass_through=(CombatPhase.EXP_SETTLEMENT,)
+        )
+        candidates = recognizer.identify_current.call_args.args[1]
+        assert set(candidates) == {
+            CombatPhase.RESULT,
+            CombatPhase.EXP_SETTLEMENT,
+            CombatPhase.GET_SHIP,
+        }

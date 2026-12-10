@@ -1,0 +1,116 @@
+/* ════════ WSGR GUI — Refined Stylesheet ════════ */
+
+/* ── 响应式布局基线：窗口最小尺寸为 854 × 480 ── */
+:root {
+  /* 导航移到左侧后顶部不再占高度；--sidebar-width 是左侧导航宽度。 */
+  --nav-height: 0px;
+  --sidebar-width: 216px;
+  --page-gutter-inline: clamp(12px, 1.6vw, 24px);
+  --page-gutter-block: clamp(8px, 1vh, 12px);
+  --page-block-space: clamp(18px, 2vh, 26px);
+}
+
+@media (max-width: 1100px) {
+  :root {
+    --sidebar-width: 64px;
+    --page-gutter-inline: 12px;
+  }
+}
+
+@media (max-height: 560px) {
+  :root {
+    --page-gutter-block: 6px;
+    --page-block-space: 12px;
+  }
+}
+
+/* ── 暗色主题：海军蓝底 + 金色强调（默认） ── */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0a1524;
+  --bg-subtle: #0d1b2e;
+  --bg-card: #11223a;
+  --bg-card-solid: #11223a;
+  --bg-hover: #1a3150;
+  --bg-inset: #0d1b2e;
+  --select-bg: #0d1b2e;
+  --select-text: #e7eef7;
+  --overlay: rgba(4, 10, 20, 0.62);
+  --accent: #e7b64c;
+  --accent-hover: #f0c76d;
+  --accent-text: #e7b64c;
+  --accent-foreground: #1b1405;
+  --accent-glow: rgba(231, 182, 76, 0.18);
+  --accent-subtle: rgba(231, 182, 76, 0.09);
+  --info: #5aaeea;
+  --info-bg: rgba(90, 174, 234, 0.14);
+  --text: #e7eef7;
+  --text-secondary: #a9bcd3;
+  --text-muted: #8ca1bc;
+  --success: #4fc48c;
+  --success-bg: rgba(79, 196, 140, 0.12);
+  --warning: #f0a53a;
+  --warning-bg: rgba(240, 165, 58, 0.12);
+  --danger: #f27272;
+  --danger-bg: rgba(242, 114, 114, 0.12);
+  --border: #1f3654;
+  --border-strong: #2a4468;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-elevated: 0 12px 36px rgba(0, 0, 0, 0.45);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-pill: 999px;
+  --glass-blur: none;
+  --scrollbar-thumb: #2a4468;
+  --scrollbar-thumb-hover: #3a5a84;
+  --sidebar-bg: #0d1b2e;
+  --primary: var(--accent);
+  --surface: var(--bg-inset);
+  --text-primary: var(--text);
+}
+
+/* ── 亮色主题：同一套海军配色的浅色版本 ── */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #eef2f7;
+  --bg-subtle: #e3e9f1;
+  --bg-card: #ffffff;
+  --bg-card-solid: #ffffff;
+  --bg-hover: #e6edf6;
+  --bg-inset: #f2f5f9;
+  --select-bg: #ffffff;
+  --select-text: #13233a;
+  --overlay: rgba(19, 35, 58, 0.32);
+  --accent: #e7b64c;
+  --accent-hover: #c99a34;
+  --accent-text: #86621a;
+  --accent-foreground: #1b1405;
+  --accent-glow: rgba(231, 182, 76, 0.24);
+  --accent-subtle: rgba(231, 182, 76, 0.14);
+  --info: #1d68b0;
+  --info-bg: rgba(29, 104, 176, 0.1);
+  --text: #13233a;
+  --text-secondary: #3e5470;
+  --text-muted: #5b708c;
+  --success: #15803d;
+  --success-bg: rgba(21, 128, 61, 0.1);
+  --warning: #a35a06;
+  --warning-bg: rgba(180, 83, 9, 0.1);
+  --danger: #c24141;
+  --danger-bg: rgba(194, 65, 65, 0.1);
+  --border: #d5deea;
+  --border-strong: #bcc9da;
+  --shadow-card: 0 1px 3px rgba(19, 35, 58, 0.08);
+  --shadow-elevated: 0 12px 32px rgba(19, 35, 58, 0.16);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-pill: 999px;
+  --glass-blur: none;
+  --scrollbar-thumb: #bcc9da;
+  --scrollbar-thumb-hover: #93a6bf;
+  --sidebar-bg: #13233a;
+  --primary: var(--accent);
+  --surface: var(--bg-inset);
+  --text-primary: var(--text);
+}

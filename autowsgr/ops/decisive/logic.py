@@ -31,6 +31,10 @@ def _is_ship(name: str) -> bool:
     return name not in {'长跑训练', '肌肉记忆', '黑科技'}
 
 
+is_ship_name = _is_ship
+"""公开别名: 判断战备舰队卡片名是否为舰船 (而非增益技能)。"""
+
+
 def _count_anti_sub(enemy: list[str | None]) -> int:
     """统计轻巡、驱逐、轻母反潜单位，空槽不计入。"""
     anti_sub_set = {'轻巡', '驱逐', '轻母'}

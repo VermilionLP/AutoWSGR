@@ -41,6 +41,29 @@ pre-commit run --all-files
 pytest
 ```
 
+## 前后端契约
+
+- `contracts/openapi.json` 是后端 HTTP API 的快照，GUI（`gui/`）以它为契约来源。修改
+  `autowsgr/server/` 的路由或模型后运行 `python tools/export_openapi.py` 并提交结果；
+  `testing/server/test_openapi_snapshot.py` 会在快照过期时失败。
+- 后端任务调度器 (`autowsgr/scheduler/service/`) 通过 `/api/scheduler/*` 与 WebSocket
+  `/ws/events` 提供；每日额度与 Cron 时间戳持久化在 `scheduler_state.json`
+  (`AUTOWSGR_DATA_DIR`，否则为 `usersettings.yaml` 所在目录)，队列不持久化。
+  接口、事件与规则见 `docs/architecture/backend-scheduler.md`。
+- 在 git worktree 中导出快照时使用 `PYTHONPATH=. python tools/export_openapi.py`，
+  否则可能导入到虚拟环境里可编辑安装指向的另一份 `autowsgr`。
+- 修改 `autowsgr/data/map/` 后，在 `gui/` 运行 `npm run sync:maps` 并提交
+  `gui/resource/maps/` 的变化；CI 以 `npm run check:maps` 检查。
+
+## 错误码
+
+- 接口失败时返回 `ApiResponse(**error_fields(exc))`，或 `raise api_error(status, exc) from exc`
+  (`autowsgr/server/errors.py`)；不要直接返回 `str(e)`。响应在原有 `error` / `detail` 之外附带
+  `code` / `hint`，状态码不变。
+- 错误分类在 `autowsgr/infra/error_codes.py`：先按异常类型，再按底层报错文本。新增常见故障时
+  补充分类规则、`_MESSAGES` 中文说明和 `testing/server/test_error_codes.py` 用例；GUI 侧在
+  `gui/src/shared/errorHints.ts` 补充对应的提示与操作。
+
 ## 约定式提交（Conventional Commits）
 
 提交信息格式：
