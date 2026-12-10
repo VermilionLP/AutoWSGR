@@ -27,6 +27,8 @@ def _no_sleep(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(navigate.time, 'sleep', lambda *_: None)
     # NavigationError 会保存截图; 测试中不落盘
     monkeypatch.setattr('autowsgr.infra.logger.save_image', lambda *_a, **_k: None)
+    # 决战地图退出另有测试 (test_navigate_escape_unit); 这里的假截图不是决战地图
+    monkeypatch.setattr('autowsgr.ui.decisive.overlay.is_decisive_map_page', lambda _screen: False)
 
 
 def test_unidentified_prep_page_clicks_back_then_continues(
