@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import math
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -69,6 +70,8 @@ MIN_REPAIR_SECONDS = 60
 MAX_REPAIR_SECONDS = 86400
 STOP_MONITOR_INTERVAL_SECONDS = 1.0
 EXPEDITION_TICK_SECONDS = 1.0
+FAILURE_STREAK_LIMIT = 3
+"""连续这么多轮因相同原因失败 (每轮重试已耗尽) 后暂停队列, 等用户处理。"""
 
 
 # 自动恢复只处理设备或游戏状态问题；船坞满、识别失败等不会因重连而好转。
@@ -177,6 +180,11 @@ class QueueScheduler:
         self._auto_recover = True
         self._recovering = False
         self._recovered_ids: set[str] = set()
+
+        # 连续相同失败熔断: 画面卡住时 (如弹窗挡住返回键) 后续任务会以同一原因
+        # 反复失败, 不暂停就会空转数小时 (实机 2026-12-10, 7-4 连续失败 279 次)。
+        self._failure_streak_key: str | None = None
+        self._failure_streak = 0
 
         # 停止条件
         self._tracked_date = ''
@@ -545,6 +553,7 @@ class QueueScheduler:
                 self._emit_log('error', f'任务「{task.name}」{label}，重试已耗尽：{reason}')
                 self._emit_task_completed(task, False, None, reason)
                 self._emit_logical_completed(task, False, reason, False, CompletionReason.FAILED)
+                self._note_exhausted_failure(reason)
                 self._spawn(self._consume_next())
                 return
 
@@ -599,6 +608,30 @@ class QueueScheduler:
         except Exception as error:
             _log.debug('[Scheduler] 检查游戏前台状态失败: {}', error)
             return None
+
+    def _note_exhausted_failure(self, error: str | None) -> None:
+        """记录一轮重试耗尽的失败; 连续相同原因达到上限时暂停队列。
+
+        剩余轮次已放回队列, 用户处理后点「开始」即可继续。数字 (截图次数、轮次)
+        不影响判定是否为同一原因; 没有错误信息的失败无法证明卡在同一处, 不计入。
+        """
+        if not error:
+            return
+        key = re.sub(r'\d+', '#', error)
+        if key == self._failure_streak_key:
+            self._failure_streak += 1
+        else:
+            self._failure_streak_key, self._failure_streak = key, 1
+        if self._failure_streak < FAILURE_STREAK_LIMIT:
+            return
+        self._failure_streak_key, self._failure_streak = None, 0
+        self._paused = True
+        self._emit_log(
+            'error',
+            f'连续 {FAILURE_STREAK_LIMIT} 轮因相同原因失败，已暂停队列：{error}。'
+            '请检查游戏画面，处理后点击开始继续',
+        )
+        self._emit_status()
 
     def _schedule_retry(self, task: SchedulerTask, reason: str) -> bool:
         """5 秒后重试；重试已耗尽或系统未激活时返回 ``False``。"""
@@ -693,6 +726,7 @@ class QueueScheduler:
                 self._insert(follow_up, before_same_priority=not finished.allow_polling)
             else:
                 self._emit_logical_completed(finished, False, error, False, CompletionReason.FAILED)
+            self._note_exhausted_failure(error)
             await self._consume_next()
             return
 
@@ -711,6 +745,7 @@ class QueueScheduler:
                 )
 
         self._emit_task_completed(finished, True, result, error)
+        self._failure_streak_key, self._failure_streak = None, 0
 
         if finished.unlimited:
             next_remaining = 1

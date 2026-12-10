@@ -765,3 +765,45 @@ async def test_deactivate_cancels_everything_with_system_stopped(harness: Harnes
     harness.queue.start_consuming()
     await harness.settle()
     assert len(harness.gateway.started) == 1
+
+
+# ── 连续相同失败熔断 (修复: 实机 2026-12-10 弹窗挡住返回键, 7-4 连续失败 279 次) ──
+
+
+async def _exhaust_round(harness: Harness, error: str) -> None:
+    for _ in range(3):
+        await harness.finish(success=False, error=error)
+        await harness.advance(5)
+
+
+@async_test
+async def test_same_failure_streak_pauses_queue(harness: Harness) -> None:
+    await harness.activate()
+    task = harness.service.add_task('7-4', _fight_request(times=10))
+    harness.queue.start_consuming()
+    await harness.settle()
+    for shots in (4, 4, 3):  # 截图次数不同仍视为同一原因
+        await _exhaust_round(harness, f'等待超时: 决战 -> 主页面, {shots} 次截图后仍未到达')
+    assert harness.queue.paused
+    assert harness.queue.current_task is None
+    assert harness.queue.status == SchedulerStatus.IDLE
+    remaining = [t for t in harness.queue.queue if t.logical_id == task.logical_id]
+    assert [t.remaining_times for t in remaining] == [7], '剩余轮次保留在队列中'
+    assert any('已暂停队列' in m for m in harness.logs('error'))
+
+
+@async_test
+async def test_success_or_different_failure_resets_streak(harness: Harness) -> None:
+    await harness.activate()
+    harness.service.add_task('7-4', _fight_request(times=10))
+    harness.queue.start_consuming()
+    await harness.settle()
+    await _exhaust_round(harness, '战斗异常')
+    await _exhaust_round(harness, '战斗异常')
+    await harness.finish(success=True)
+    await harness.settle()
+    await _exhaust_round(harness, '战斗异常')
+    await _exhaust_round(harness, '导航失败')
+    await _exhaust_round(harness, '战斗异常')
+    assert not harness.queue.paused
+    assert harness.queue.current_task is not None
